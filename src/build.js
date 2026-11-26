@@ -6,7 +6,7 @@ import { Report, bold, dim } from './lib/report.js';
 import { createI18n } from './lib/i18n.js';
 import { validate, validateContent, reportApproxCoords } from './lib/validate.js';
 import { derive } from './lib/derive.js';
-import { LANGS, DEFAULT_LANG, ACCOUNT_PAGES, urlPage, urlAccount, urlMountain, urlRoute, fileFor } from './lib/paths.js';
+import { LANGS, DEFAULT_LANG, ACCOUNT_PAGES, setBase, urlPage, urlAccount, urlMountain, urlRoute, fileFor } from './lib/paths.js';
 import { layout } from './render/layout.js';
 import * as core from './render/pages-core.js';
 import * as account from './render/pages-account.js';
@@ -16,6 +16,16 @@ import { BROWSER_LIB } from './render/pages-plan.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const checkOnly = process.argv.includes('--check');
+
+// GitHub Pages (.github/workflows/pages.yml): `--static` builds the site without the
+// account pages, because there is no /api/ server behind it; `--base /kekec` puts every
+// link under the project page's path.
+const flag = (name) => {
+  const i = process.argv.indexOf(name);
+  return i === -1 ? undefined : process.argv[i + 1];
+};
+const accounts = !process.argv.includes('--static');
+setBase(flag('--base') ?? '');
 
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
 
@@ -72,35 +82,36 @@ fs.rmSync(DIST, { recursive: true, force: true });
 
 let pageCount = 0;
 const emit = ({ i18n, url, title, body, activePage, scripts }) => {
-  write(fileFor(url), layout({ i18n, url, title, body, activePage, scripts }));
+  write(fileFor(url), layout({ i18n, url, title, body, activePage, scripts, accounts }));
   pageCount++;
   i18n.resetFallback();   // the "not yet translated" notice is per page
 };
 
 for (const lang of LANGS) {
   const i18n = createI18n(lang, dicts, report);
-  const ctx = { i18n, site, dict: dicts.sl };
+  const ctx = { i18n, site, dict: dicts.sl, accounts };
 
   // The search box lives on the home page; the filters live on browse.
   emit({ i18n, url: urlPage('home', lang), title: null, body: core.homePage(ctx),
-         activePage: 'home', scripts: ['/assets/search.js', { module: '/assets/tip.js' }] });
+         activePage: 'home', scripts: ['search.js', { module: 'tip.js' }] });
   emit({ i18n, url: urlPage('browse', lang), title: i18n.t('browse.heading'), body: core.browsePage(ctx),
-         activePage: 'browse', scripts: ['/assets/filters.js'] });
+         activePage: 'browse', scripts: ['filters.js'] });
   emit({ i18n, url: urlPage('plan', lang), title: i18n.t('plan.heading'), body: plan.planPage(ctx),
-         activePage: 'plan', scripts: [{ module: '/assets/plan.js' }] });
+         activePage: 'plan', scripts: [{ module: 'plan.js' }] });
   emit({ i18n, url: urlPage('beginners', lang), title: i18n.t('beginners.heading'), body: plan.beginnersPage(ctx),
-         activePage: 'beginners', scripts: [{ module: '/assets/tip.js' }] });
+         activePage: 'beginners', scripts: [{ module: 'tip.js' }] });
 
-  for (const key of ACCOUNT_PAGES) {
+  for (const key of accounts ? ACCOUNT_PAGES : []) {
     emit({ i18n, url: urlAccount(key, lang), title: i18n.t(`account.${key}`),
            body: account[`${key}Page`](ctx), activePage: 'profile',
-           scripts: key === 'profile' ? ['/assets/my.js'] : [] });
+           scripts: key === 'profile' ? ['my.js'] : [] });
   }
 
+  // The "my hike" box on a route page stays hidden unless my.js shows it.
   for (const route of site.routes) {
     emit({ i18n, url: urlRoute(route.id, lang), title: `${route.mountain.name} · ${route.name}`,
            body: core.routePage({ ...ctx, route }), activePage: 'browse',
-           scripts: ['/assets/my.js'] });
+           scripts: accounts ? ['my.js'] : [] });
   }
 }
 
@@ -142,6 +153,18 @@ write('index.html', `<!DOCTYPE html>
 ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${urlPage('home', l)}">`).join('\n')}
 <link rel="alternate" hreflang="x-default" href="${urlPage('home', DEFAULT_LANG)}">
 </head><body><p><a href="${urlPage('home', DEFAULT_LANG)}">Kekec</a></p></body></html>
+`);
+
+// GitHub Pages answers every missing path with this file, at whatever depth, so its
+// links are absolute. The dev server has its own 404.
+write('404.html', `<!DOCTYPE html>
+<html lang="${DEFAULT_LANG}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 — Kekec</title>
+</head><body><h1>404</h1>
+<p>Te strani ni. / This page does not exist.</p>
+<p><a href="${urlPage('home', DEFAULT_LANG)}">Kekec</a> · <a href="${urlPage('home', 'en')}" lang="en">English</a></p>
+</body></html>
 `);
 
 // --- 6. report -------------------------------------------------------------

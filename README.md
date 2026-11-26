@@ -2,6 +2,15 @@
 
 Planinski vodnik po slovenskih gorah, slovensko in angleško. Poti z oceno zahtevnosti, načrtovalnik ture (pripravljenost, vreme in odhod, oprema) in uporabniški računi.
 
+**Demo:** https://supsupea4t43.github.io/kekec/
+
+## Demo na GitHub Pages
+
+- Vsak push na `main` stran v 1–2 minutah sam zgradi in objavi (`.github/workflows/pages.yml`).
+- GitHub Pages streže samo datoteke, strežnika ni. Zato demo nima prijave, registracije in strani Moj račun. Vse ostalo (poti, iskanje, načrtovalnik, vreme, oprema) teče v brskalniku, odgovori o kondiciji in kljukice pri opremi pa se shranijo v brskalniku.
+- Račune preizkusiš lokalno z `npm run dev` (spodaj).
+- Prva nastavitev, samo enkrat: Settings → Pages → Source: **GitHub Actions**.
+
 ## Zagon
 
 Potrebuješ [Node.js](https://nodejs.org/) 20 ali novejši. Projekt nima zunanjih paketov, zato `npm install` ni potreben.
@@ -21,6 +30,7 @@ Stran je na http://localhost:8080/. Za vreme potrebuješ internet (Open-Meteo, b
 | `npm run dev` | zgradi stran v `dist/` in zažene strežnik |
 | `npm test` | zažene teste |
 | `npm run build` | samo zgradi stran |
+| `npm run build -- --static --base /kekec` | zgradi stran brez računov pod potjo `/kekec/`, kot za GitHub Pages |
 | `npm run check` | samo preveri podatke v `data/` |
 | `npm run db` | izvozi bazo v `var/kekec.sql`, na Node 22.5+ tudi v `var/kekec.db` (SQLite) |
 

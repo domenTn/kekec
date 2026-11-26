@@ -473,3 +473,73 @@ test('the route page shows the grade, the facts, the Moja tura box and the way t
     assert.ok(!html.includes('[['), `${lang}: no missing i18n keys`);
   }
 });
+
+// --------------------------------------------------------------------------
+// GitHub Pages: the static build lives under /kekec/ and has no accounts.
+// --------------------------------------------------------------------------
+
+import { setBase, basePath, urlHome, urlAsset, urlAccount, fileFor } from './lib/paths.js';
+import * as planPages from './render/pages-plan.js';
+
+/** Runs `fn` with the base set, and always puts it back: the base is module state. */
+function underBase(base, fn) {
+  setBase(base);
+  try { return fn(); } finally { setBase(''); }
+}
+
+test('setBase normalises the project path', () => {
+  for (const [given, want] of [['/kekec', '/kekec'], ['/kekec/', '/kekec'], ['kekec', '/kekec'], ['', ''], ['/', '']]) {
+    assert.equal(underBase(given, basePath), want, `setBase(${JSON.stringify(given)})`);
+  }
+  assert.equal(basePath(), '', 'the base is reset after each run');
+});
+
+test('under a base every URL builder prefixes it, and dist/ paths do not', () => {
+  underBase('/kekec', () => {
+    assert.equal(urlHome('sl'), '/kekec/sl/');
+    assert.equal(urlPage('plan', 'en'), '/kekec/en/plan/');
+    assert.equal(urlRoute('triglav-tominskova', 'sl'), '/kekec/sl/poti/triglav-tominskova/');
+    assert.equal(urlMountain('triglav', 'sl'), '/kekec/sl/gore/#triglav');
+    assert.equal(urlAccount('profile', 'sl'), '/kekec/sl/moj-racun/');
+    assert.equal(urlAsset('site.css'), '/kekec/assets/site.css');
+    assert.equal(fileFor(urlRoute('triglav-tominskova', 'sl')), 'sl/poti/triglav-tominskova/index.html');
+    assert.equal(fileFor(urlHome('sl')), 'sl/index.html');
+    assert.equal(alternate(urlRoute('triglav-tominskova', 'sl'), 'sl', 'en'), '/kekec/en/routes/triglav-tominskova/');
+    assert.equal(alternate(urlHome('en'), 'en', 'sl'), '/kekec/sl/');
+  });
+});
+
+test('the static layout has three tabs, no login links and no auth.js', () => {
+  const i18n = createI18n('sl', DICTS, new Report());
+  const html = underBase('/kekec', () => layout({
+    i18n, url: urlPage('plan', 'sl'), title: 'x', body: '', activePage: 'plan',
+    scripts: [{ module: 'plan.js' }], accounts: false
+  }));
+  const tabs = html.match(/<nav class="tabbar"[^>]*>(.*?)<\/nav>/s)[1];
+  assert.deepEqual([...tabs.matchAll(/href="([^"]+)"/g)].map(m => m[1]),
+    ['/kekec/sl/', '/kekec/sl/gore/', '/kekec/sl/nacrtuj/']);
+  assert.doesNotMatch(html, /prijava|registracija|moj-racun|auth\.js|data-account/);
+  assert.match(html, /<link rel="stylesheet" href="\/kekec\/assets\/site\.css">/);
+  assert.match(html, /<script type="module" src="\/kekec\/assets\/plan\.js">/);
+  assert.match(html, /<a class="lang-switch" href="\/kekec\/en\/plan\/"/);
+});
+
+test('the static route page has no "my hike" box, and the planner does not ask /api/', () => {
+  const ctx = { ...renderCtx(), dict: DICTS.sl, accounts: false };
+  const route = ctx.site.routes[0];
+  assert.doesNotMatch(core.routePage({ ...ctx, route }), /data-my-route/);
+  assert.match(core.routePage({ ...renderCtx(), route }), /data-my-route/, 'the server build keeps it');
+
+  const data = (html) => JSON.parse(html.match(/<script type="application\/json" id="plan-data">(.*?)<\/script>/s)[1]);
+  assert.equal(data(planPages.planPage(ctx)).accounts, false);
+  assert.equal(data(planPages.planPage({ ...ctx, accounts: true })).accounts, true);
+});
+
+test('no asset points at the site root, so nothing breaks under a base path', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'site.css'), 'utf8');
+  assert.deepEqual(css.match(/url\(\s*["']?\/[^)]*\)/g) ?? [], [], 'site.css: use url("x.svg"), relative to the stylesheet');
+  for (const f of fs.readdirSync(path.join(ROOT, 'src', 'assets')).filter(f => f.endsWith('.js'))) {
+    const js = fs.readFileSync(path.join(ROOT, 'src', 'assets', f), 'utf8');
+    assert.doesNotMatch(js, /['"]\/assets\//, `${f} fetches from /assets/ at the site root`);
+  }
+});

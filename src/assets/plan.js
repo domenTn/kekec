@@ -126,8 +126,9 @@ function start() {
   root.hidden = false;
 
   // The account's profile wins over the browser's. An account without one gets the
-  // browser's, so answering before signing up is not wasted.
-  fetch('/api/fitness', { credentials: 'same-origin' })
+  // browser's, so answering before signing up is not wasted. The static build (GitHub
+  // Pages) has no accounts, so the browser copy is all there is.
+  if (data.accounts !== false) fetch('/api/fitness', { credentials: 'same-origin' })
     .then(res => res.json().then(j => ({ status: res.status, j })))
     .then(({ status, j }) => {
       if (status !== 200 || !j.ok) return;

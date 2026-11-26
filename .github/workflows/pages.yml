@@ -1,0 +1,44 @@
+# GitHub Pages: every push to main runs the tests, builds the static site and publishes
+# it at https://<user>.github.io/<repo>/.
+#
+# One-time setup in the repository: Settings -> Pages -> Source: GitHub Actions.
+#
+# Pages only serves files, so this build leaves out login, registration and "my account"
+# (--static). Browse, search, the planner, weather and the gear list all run in the browser.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm test
+      # base_path is "/<repo>" for a project page.
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: node src/build.js --static --base "${{ steps.pages.outputs.base_path }}"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

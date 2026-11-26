@@ -10,6 +10,18 @@
 export const LANGS = ['sl', 'en'];
 export const DEFAULT_LANG = 'sl';   // "/" serves SI
 
+/**
+ * Where the site sits under its host: '' at the root (npm run dev), '/kekec' on a
+ * GitHub project page (https://<user>.github.io/kekec/). Every URL builder below
+ * prepends it, so the pages never need to know which host they are on.
+ */
+let BASE = '';
+export function setBase(base = '') {
+  const b = String(base).replace(/\/+$/, '');
+  BASE = b && !b.startsWith('/') ? `/${b}` : b;
+}
+export const basePath = () => BASE;
+
 /** Translated path segments. Keys are stable internal names; values are per-language. */
 const SEGMENTS = {
   mountains: { sl: 'gore',    en: 'mountains' },
@@ -50,10 +62,11 @@ export const PAGES = [
 
 /**
  * Account pages. Kept out of PAGES on purpose: they are reached from the header's
- * account links, not from the nav, and they only work where the /api/ server runs.
+ * account links, not from the nav, and they only work where the /api/ server runs, so
+ * the static build (GitHub Pages) leaves them out.
  */
 export const ACCOUNT_PAGES = ['login', 'register', 'profile'];
-export const urlAccount = (key, lang) => `/${lang}/${segment(key, lang)}/`;
+export const urlAccount = (key, lang) => `${BASE}/${lang}/${segment(key, lang)}/`;
 
 /** The pages that get a tab (the account tab is added by the layout). */
 export const NAV_PAGES = PAGES.filter(p => p.nav !== false);
@@ -61,12 +74,14 @@ export const NAV_PAGES = PAGES.filter(p => p.nav !== false);
 // --- URL builders. All return site-absolute paths with a trailing slash, because
 // --- every page is emitted as <dir>/index.html (clean URLs on any static host).
 
-export const urlHome      = (lang) => `/${lang}/`;
+export const urlHome      = (lang) => `${BASE}/${lang}/`;
 export const urlPage      = (key, lang) => {
   const page = PAGES.find(p => p.key === key);
   if (!page) throw new Error(`unknown page: ${key}`);
-  return page.segment === null ? urlHome(lang) : `/${lang}/${segment(page.segment, lang)}/`;
+  return page.segment === null ? urlHome(lang) : `${BASE}/${lang}/${segment(page.segment, lang)}/`;
 };
+/** A file the build copies to dist/assets/: "site.css" -> "/assets/site.css". */
+export const urlAsset     = (file) => `${BASE}/assets/${file}`;
 /**
  * A mountain is an anchor on the browse page, not a page of its own.
  *
@@ -78,7 +93,7 @@ export const urlPage      = (key, lang) => {
  * reader and the route they wanted.
  */
 export const urlMountain  = (id, lang) => `${urlPage('browse', lang)}#${id}`;
-export const urlRoute     = (id, lang) => `/${lang}/${segment('routes', lang)}/${id}/`;
+export const urlRoute     = (id, lang) => `${BASE}/${lang}/${segment('routes', lang)}/${id}/`;
 /**
  * The planner with a route already chosen and, optionally, the step to open
  * ("ready", "day" or "pack"). The query keys are the same in both languages.
@@ -86,18 +101,24 @@ export const urlRoute     = (id, lang) => `/${lang}/${segment('routes', lang)}/$
 export const urlPlan      = (routeId, lang, step) => `${urlPage('plan', lang)}?${new URLSearchParams(
   Object.entries({ route: routeId, step }).filter(([, v]) => v))}`;
 
-/** Output file for a site-absolute URL: "/sl/gore/triglav/" -> "sl/gore/triglav/index.html" */
-export const fileFor = (url) => `${url.replace(/^\/|\/$/g, '')}/index.html`.replace(/^\//, '');
+/**
+ * Output file for a site-absolute URL: "/sl/gore/triglav/" -> "sl/gore/triglav/index.html".
+ * The base is not part of dist/: the host maps "/kekec/" onto it.
+ */
+export const fileFor = (url) =>
+  `${withoutBase(url).replace(/^\/|\/$/g, '')}/index.html`.replace(/^\//, '');
+
+const withoutBase = (url) => (BASE && url.startsWith(`${BASE}/`) ? url.slice(BASE.length) : url);
 
 /**
  * The same page in the other language. §3.3: "make the language switcher land on
  * *the same page*, never the homepage."
  */
 export function alternate(url, fromLang, toLang) {
-  const rest = url.slice(`/${fromLang}/`.length);
+  const rest = withoutBase(url).slice(`/${fromLang}/`.length);
   if (rest === '') return urlHome(toLang);
   const [seg, ...tail] = rest.split('/');
   const name = Object.keys(SEGMENTS).find(k => SEGMENTS[k][fromLang] === seg);
   if (!name) throw new Error(`cannot map segment "${seg}" from ${fromLang} to ${toLang}`);
-  return `/${toLang}/${segment(name, toLang)}/${tail.join('/')}`;
+  return `${BASE}/${toLang}/${segment(name, toLang)}/${tail.join('/')}`;
 }

@@ -18,7 +18,10 @@
     return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
-  fetch('/assets/data.' + lang + '.json')
+  // Next to this script, so it also works under a GitHub project page's /kekec/.
+  var here = (document.currentScript && document.currentScript.src) || location.href;
+
+  fetch(new URL('data.' + lang + '.json', here))
     .then(function (r) { return r.json(); })
     .then(function (data) {
       labels = data.labels || {};
