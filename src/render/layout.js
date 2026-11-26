@@ -43,6 +43,8 @@ export function layout({ i18n, url, title, body, activePage, bodyClass = '', hea
 <meta name="description" content="${esc(t('site.tagline'))}">
 ${alternates}
 <link rel="alternate" hreflang="x-default" href="${esc(alternate(url, lang, DEFAULT_LANG))}">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/site.css">
 ${head}
 </head>
@@ -50,7 +52,7 @@ ${head}
 <a class="skip" href="#main">${esc(t('site.skipToContent'))}</a>
 <header class="site-header">
   <div class="bar">
-    <a class="brand" href="${esc(urlPage('home', lang))}">${icon('mountain')}<span>${esc(t('site.title'))}</span></a>
+    <a class="brand" href="${esc(urlPage('home', lang))}"><img class="brand-logo" src="/assets/kekec-logo.png" alt="" width="203" height="320"><span>${esc(t('site.title'))}</span></a>
     <nav class="tabbar" aria-label="${esc(t('site.mainNav'))}"><ul>${nav}</ul></nav>
     <div class="bar-right">
       <span class="account" data-account data-signed-in="${esc(t('account.signedInAs'))}" data-logout="${esc(t('account.logout'))}" data-profile-url="${esc(urlAccount('profile', lang))}">

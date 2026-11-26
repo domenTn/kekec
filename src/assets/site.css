@@ -67,7 +67,7 @@ a { color: var(--green); }
 .site-header { background: var(--cream); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .site-header .bar { max-width: 48rem; margin: 0 auto; padding: .6rem 1rem; display: flex; gap: 1rem; align-items: center; }
 .brand { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; color: var(--green); font-weight: 800; font-size: 1.2rem; margin-right: auto; }
-.brand .icon { width: 1.6rem; height: 1.6rem; }
+.brand-logo { height: 2.9rem; width: auto; margin: -.45rem 0; }
 .bar-right { display: flex; gap: .75rem; align-items: center; font-size: .9rem; }
 .account { display: none; gap: .75rem; align-items: center; }
 .lang-switch {
@@ -179,6 +179,12 @@ button.button:disabled { opacity: .55; cursor: not-allowed; }
 .hero h1 { font-size: 2rem; margin: 0; }
 .hero p { margin: .35rem 0 0; color: var(--green-dark); max-width: 22rem; }
 .hero .search { position: absolute; left: 1rem; right: 1rem; bottom: 1rem; margin: 0; }
+/* Kekec stands on the right, in front of the mountains; the text keeps clear of him. */
+.hero-mascot { position: absolute; top: .9rem; right: 1rem; height: 5.5rem; width: auto; }
+.hero h1, .hero p { margin-right: 4rem; }
+@media (min-width: 40rem) {
+  .hero-mascot { top: .8rem; right: 1.6rem; height: 7.5rem; }
+}
 
 .cta {
   display: flex; align-items: center; gap: .9rem; padding: 1.1rem 1.2rem;

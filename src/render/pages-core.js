@@ -88,6 +88,7 @@ export function homePage({ i18n, site }) {
   ];
 
   return `<section class="hero">
+  <img class="hero-mascot" src="/assets/kekec-logo.png" alt="" width="203" height="320">
   <h1>${t('home.heroTitle')}</h1>
   <p>${t('home.heroLead')}</p>
   ${searchBox(i18n, { hideLabel: true })}
