@@ -80,7 +80,7 @@ a { color: var(--green); }
   background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.tabbar ul { list-style: none; margin: 0 auto; padding: 0; max-width: 32rem; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tabbar ul { list-style: none; margin: 0 auto; padding: 0; max-width: 32rem; display: grid; grid-template-columns: repeat(4, 1fr); }
 .tabbar a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
   height: var(--tabbar-h); text-decoration: none; color: var(--muted); font-size: .75rem; font-weight: 600;
@@ -169,7 +169,7 @@ button.button:disabled { opacity: .55; cursor: not-allowed; }
    text above always sits on plain sky whatever the screen width. */
 .hero, .route-hero {
   background:
-    url("mountains.svg") left bottom / auto 9rem repeat-x,   /* relative: works under /kekec/ too */
+    url("/assets/mountains.svg") left bottom / auto 9rem repeat-x,
     linear-gradient(var(--cream), var(--green-soft));
 }
 .hero {

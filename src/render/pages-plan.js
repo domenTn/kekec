@@ -100,7 +100,7 @@ function choice(i18n, name, values, labelOf) {
 const nextButton = (i18n, step) =>
   `<button type="button" class="button button-block" data-next="${step}">${esc(i18n.t(`step.next.${step}`))}${icon('chevron', 'icon-end')}</button>`;
 
-export function planPage({ i18n, site, dict, accounts = true }) {
+export function planPage({ i18n, site, dict }) {
   const t = (k) => esc(i18n.t(k));
   const groups = site.mountains.map(m => `<optgroup label="${esc(`${m.name} (${m.elevation} m)`)}">
       ${join(m.routes.map(r => `<option value="${esc(r.id)}">${esc(r.name)} · ${esc(i18n.t(`difficulty.${r.difficulty}`))} · ${r.gainM} m</option>`))}
@@ -108,9 +108,7 @@ export function planPage({ i18n, site, dict, accounts = true }) {
 
   const data = {
     routes: site.routes.map(r => planRoute(r, i18n)),
-    labels: planLabels(i18n, dict),
-    // false on the static build: the script then does not ask /api/ for a saved profile.
-    accounts
+    labels: planLabels(i18n, dict)
   };
 
   const needRoute = `<p class="notice" data-need-route hidden>${t('plan.needRoute')}</p>`;

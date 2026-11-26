@@ -144,7 +144,7 @@ ${searchBox(i18n, { id: 'browse-q', results: false })}
 <p class="notice" id="no-results" hidden>${esc(i18n.t('filter.none'))}</p>`;
 }
 
-export function routePage({ i18n, route, accounts = true }) {
+export function routePage({ i18n, route }) {
   const t = (k) => esc(i18n.t(k));
   const m = route.mountain;
   const th = route.trailhead;
@@ -207,7 +207,7 @@ ${join(keyFacts.map(([ic, k, v]) => `  <li>${icon(ic)}<span class="kf-label">${e
   ${th ? `<p><a class="button button-quiet" href="${esc(directions(th.coords))}" rel="noopener">${icon('distance')}${t('route.openMap')}</a></p>` : ''}
 </section>
 
-${accounts ? myRouteSection({ i18n, route }) : ''}
+${myRouteSection({ i18n, route })}
 
 <section class="provenance">
   <h2>${t('label.verified')}</h2>

@@ -1,22 +1,19 @@
 import { esc, join } from './html.js';
-import { LANGS, DEFAULT_LANG, NAV_PAGES, urlPage, urlAccount, urlAsset, alternate } from '../lib/paths.js';
+import { LANGS, DEFAULT_LANG, NAV_PAGES, urlPage, urlAccount, alternate } from '../lib/paths.js';
 import { icon } from '../lib/icons.js';
 
 /** Tab bar: fixed to the bottom of the screen on a phone, in the header on a desktop. */
 const TAB_ICONS = { home: 'home', browse: 'mountain', plan: 'compass', profile: 'user' };
 
 /**
- * The page shell. `scripts` are classic deferred scripts ("x.js" in dist/assets/) or ES
- * modules ({ module: "x.js" }); modules are deferred by the browser anyway.
+ * The page shell. `scripts` are classic deferred scripts ("/assets/x.js") or ES modules
+ * ({ module: "/assets/x.js" }); modules are deferred by the browser anyway.
  *
  * `body` must already be rendered, because the "not yet translated" notice (§3.3)
  * depends on whether anything inside it fell back to Slovenian -- which is only
  * known after the body has been built.
- *
- * `accounts: false` is the static build (GitHub Pages): no /api/ server, so no profile
- * tab, no login links and no auth.js.
  */
-export function layout({ i18n, url, title, body, activePage, bodyClass = '', head = '', scripts = [], accounts = true }) {
+export function layout({ i18n, url, title, body, activePage, bodyClass = '', head = '', scripts = [] }) {
   const { lang, t } = i18n;
   const fullTitle = title ? `${title} — ${t('site.title')}` : `${t('site.title')} — ${t('site.tagline')}`;
   const other = LANGS.find(l => l !== lang);
@@ -27,7 +24,7 @@ export function layout({ i18n, url, title, body, activePage, bodyClass = '', hea
 
   // The profile tab leads to "my account", which itself offers login and registration.
   const tabs = [...NAV_PAGES.map(p => ({ key: p.key, href: urlPage(p.key, lang) })),
-                ...(accounts ? [{ key: 'profile', href: urlAccount('profile', lang) }] : [])];
+                { key: 'profile', href: urlAccount('profile', lang) }];
   const nav = join(tabs.map(({ key, href }) =>
     `<li><a href="${esc(href)}"${key === activePage ? ' aria-current="page"' : ''}>${icon(TAB_ICONS[key])}<span>${esc(t(`tab.${key}`))}</span></a></li>`));
 
@@ -46,7 +43,7 @@ export function layout({ i18n, url, title, body, activePage, bodyClass = '', hea
 <meta name="description" content="${esc(t('site.tagline'))}">
 ${alternates}
 <link rel="alternate" hreflang="x-default" href="${esc(alternate(url, lang, DEFAULT_LANG))}">
-<link rel="stylesheet" href="${esc(urlAsset('site.css'))}">
+<link rel="stylesheet" href="/assets/site.css">
 ${head}
 </head>
 <body class="${esc(bodyClass)}">
@@ -56,10 +53,10 @@ ${head}
     <a class="brand" href="${esc(urlPage('home', lang))}">${icon('mountain')}<span>${esc(t('site.title'))}</span></a>
     <nav class="tabbar" aria-label="${esc(t('site.mainNav'))}"><ul>${nav}</ul></nav>
     <div class="bar-right">
-      ${accounts ? `<span class="account" data-account data-signed-in="${esc(t('account.signedInAs'))}" data-logout="${esc(t('account.logout'))}" data-profile-url="${esc(urlAccount('profile', lang))}">
+      <span class="account" data-account data-signed-in="${esc(t('account.signedInAs'))}" data-logout="${esc(t('account.logout'))}" data-profile-url="${esc(urlAccount('profile', lang))}">
         <a href="${esc(urlAccount('login', lang))}">${esc(t('account.login'))}</a>
         <a href="${esc(urlAccount('register', lang))}">${esc(t('account.register'))}</a>
-      </span>` : ''}
+      </span>
       <a class="lang-switch" href="${esc(alternate(url, lang, other))}" lang="${other}" hreflang="${other}">${esc(t('site.switchTo'))}</a>
     </div>
   </div>
@@ -72,9 +69,9 @@ ${body}
   <p>${esc(t('footer.disclaimer'))}</p>
   <p>${esc(t('footer.dataNote'))}</p>
 </footer>
-${join([...(accounts ? ['auth.js'] : []), ...scripts].map(s => typeof s === 'string'
-  ? `<script src="${esc(urlAsset(s))}" defer></script>`
-  : `<script type="module" src="${esc(urlAsset(s.module))}"></script>`))}
+${join(['/assets/auth.js', ...scripts].map(s => typeof s === 'string'
+  ? `<script src="${esc(s)}" defer></script>`
+  : `<script type="module" src="${esc(s.module)}"></script>`))}
 </body>
 </html>
 `;
