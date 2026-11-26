@@ -1,0 +1,92 @@
+erDiagram
+    REGION ||--o{ MOUNTAIN : "vsebuje"
+    REGION ||--o{ TRAILHEAD : "vsebuje"
+    MOUNTAIN ||--|{ ROUTE : "ima poti"
+    TRAILHEAD ||--o{ ROUTE : "je začetek"
+    HUT |o--o{ ROUTE : "konec pristopa"
+    MOUNTAIN }o--o{ HUT : "MOUNTAIN_HUT"
+    USER_ACCOUNT ||--o{ SESSION : "ima seje"
+    USER_ACCOUNT ||--o{ FAVOURITE_ROUTE : "shrani"
+    ROUTE ||--o{ FAVOURITE_ROUTE : "je shranjena"
+    USER_ACCOUNT ||--o{ HIKE_LOG : "vpiše turo"
+    ROUTE ||--o{ HIKE_LOG : "je opravljena"
+    USER_ACCOUNT ||--o| FITNESS_PROFILE : "ima profil"
+
+    REGION {
+        text id PK
+        text name_sl
+        text name_en
+    }
+    MOUNTAIN {
+        text id PK
+        text name
+        int elevation_m
+        text region_id FK
+        real lat
+        real lon
+        text summary_sl
+        text summary_en
+    }
+    TRAILHEAD {
+        text id PK
+        text name
+        int elevation_m
+        text region_id FK
+        real lat
+        real lon
+    }
+    HUT {
+        text id PK
+        text name
+        int elevation_m
+        real lat
+        real lon
+    }
+    ROUTE {
+        text id PK
+        text mountain_id FK
+        text trailhead_id FK
+        text approach_hut_id FK
+        text name
+        text difficulty
+        int gain_m
+        real distance_km
+        int time_up_min
+        int time_down_min
+        text second_reader
+    }
+    USER_ACCOUNT {
+        int id PK
+        text email UK
+        text username UK
+        text password_hash
+        text preferred_lang
+        text created_at
+    }
+    SESSION {
+        text id PK
+        int user_id FK
+        text created_at
+        text expires_at
+    }
+    FAVOURITE_ROUTE {
+        int user_id PK, FK
+        text route_id PK, FK
+        text saved_at
+    }
+    HIKE_LOG {
+        int id PK
+        int user_id FK
+        text route_id FK
+        text hiked_on
+        int duration_min
+        text note
+    }
+    FITNESS_PROFILE {
+        int user_id PK, FK
+        text frequency
+        int max_gain_m
+        int max_hours
+        text experience
+        text updated_at
+    }

@@ -1,8 +1,13 @@
 import { esc, join } from './html.js';
-import { LANGS, DEFAULT_LANG, NAV_PAGES, urlPage, alternate } from '../lib/paths.js';
+import { LANGS, DEFAULT_LANG, NAV_PAGES, urlPage, urlAccount, alternate } from '../lib/paths.js';
+import { icon } from '../lib/icons.js';
+
+/** Tab bar: fixed to the bottom of the screen on a phone, in the header on a desktop. */
+const TAB_ICONS = { home: 'home', browse: 'mountain', plan: 'compass', profile: 'user' };
 
 /**
- * The page shell.
+ * The page shell. `scripts` are classic deferred scripts ("/assets/x.js") or ES modules
+ * ({ module: "/assets/x.js" }); modules are deferred by the browser anyway.
  *
  * `body` must already be rendered, because the "not yet translated" notice (§3.3)
  * depends on whether anything inside it fell back to Slovenian -- which is only
@@ -17,11 +22,11 @@ export function layout({ i18n, url, title, body, activePage, bodyClass = '', hea
     `<link rel="alternate" hreflang="${l}" href="${esc(alternate(url, lang, l))}">`
   ));
 
-  const nav = join(NAV_PAGES.map(p => {
-    const href = urlPage(p.key, lang);
-    const current = p.key === activePage;
-    return `<li><a href="${esc(href)}"${current ? ' aria-current="page"' : ''}>${esc(t(`nav.${p.key}`))}</a></li>`;
-  }));
+  // The profile tab leads to "my account", which itself offers login and registration.
+  const tabs = [...NAV_PAGES.map(p => ({ key: p.key, href: urlPage(p.key, lang) })),
+                { key: 'profile', href: urlAccount('profile', lang) }];
+  const nav = join(tabs.map(({ key, href }) =>
+    `<li><a href="${esc(href)}"${key === activePage ? ' aria-current="page"' : ''}>${icon(TAB_ICONS[key])}<span>${esc(t(`tab.${key}`))}</span></a></li>`));
 
   // §3.3: missing EN renders SI with a visible notice.
   const fallbackNotice = i18n.hadFallback()
@@ -32,7 +37,8 @@ export function layout({ i18n, url, title, body, activePage, bodyClass = '', hea
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#285943">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(t('site.tagline'))}">
 ${alternates}
@@ -44,25 +50,28 @@ ${head}
 <a class="skip" href="#main">${esc(t('site.skipToContent'))}</a>
 <header class="site-header">
   <div class="bar">
-    <a class="brand" href="${esc(urlPage('home', lang))}">
-      <strong>${esc(t('site.title'))}</strong>
-      <span class="muted">${esc(t('site.tagline'))}</span>
-    </a>
-    <a class="lang-switch" href="${esc(alternate(url, lang, other))}" lang="${other}" hreflang="${other}">${esc(t('site.switchTo'))}</a>
+    <a class="brand" href="${esc(urlPage('home', lang))}">${icon('mountain')}<span>${esc(t('site.title'))}</span></a>
+    <nav class="tabbar" aria-label="${esc(t('site.mainNav'))}"><ul>${nav}</ul></nav>
+    <div class="bar-right">
+      <span class="account" data-account data-signed-in="${esc(t('account.signedInAs'))}" data-logout="${esc(t('account.logout'))}" data-profile-url="${esc(urlAccount('profile', lang))}">
+        <a href="${esc(urlAccount('login', lang))}">${esc(t('account.login'))}</a>
+        <a href="${esc(urlAccount('register', lang))}">${esc(t('account.register'))}</a>
+      </span>
+      <a class="lang-switch" href="${esc(alternate(url, lang, other))}" lang="${other}" hreflang="${other}">${esc(t('site.switchTo'))}</a>
+    </div>
   </div>
-  <nav aria-label="${esc(t('site.title'))}"><ul>${nav}</ul></nav>
 </header>
 <main id="main">
 ${fallbackNotice}
 ${body}
 </main>
 <footer class="site-footer">
-  <p class="disclaimer" lang="sl"><em>Informacije so informativne narave. Pred odhodom vedno preveri vreme in aktualno stanje poti.</em></p>
-  <p class="disclaimer" lang="en"><em>This information is indicative. Always check the weather and current trail conditions before setting out.</em></p>
-  <p class="muted">${esc(t('footer.dataNote'))}</p>
-  <p class="muted">Map data &copy; OpenStreetMap contributors &middot; relief: Terrain Tiles &middot; <a href="${esc(urlPage('sources', lang))}">${esc(t('nav.sources'))}</a></p>
+  <p>${esc(t('footer.disclaimer'))}</p>
+  <p>${esc(t('footer.dataNote'))}</p>
 </footer>
-${join(scripts.map(s => `<script src="${esc(s)}" defer></script>`))}
+${join(['/assets/auth.js', ...scripts].map(s => typeof s === 'string'
+  ? `<script src="${esc(s)}" defer></script>`
+  : `<script type="module" src="${esc(s.module)}"></script>`))}
 </body>
 </html>
 `;

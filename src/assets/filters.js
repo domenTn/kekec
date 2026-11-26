@@ -58,12 +58,14 @@
     if (clear) clear.hidden = !active;
 
     // Keep the filter state in the URL so a filtered view can be linked and reloaded.
+    // The #mountain part stays: route pages link back to /sl/gore/#storzic, and dropping
+    // it here, before the browser has scrolled, landed the reader at the top of the list.
     var params = new URLSearchParams();
     diffs.forEach(function (v) { params.append('difficulty', v); });
     regions.forEach(function (v) { params.append('region', v); });
     if (q && q.value.trim()) params.set('q', q.value.trim());
     var qs = params.toString();
-    history.replaceState(null, '', qs ? '?' + qs : location.pathname);
+    history.replaceState(null, '', (qs ? '?' + qs : location.pathname) + location.hash);
   }
 
   // Restore state from the URL, including repeated values for the multi-selects.

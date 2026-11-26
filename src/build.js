@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 
 import { Report, bold, dim } from './lib/report.js';
 import { createI18n } from './lib/i18n.js';
-import { validate, reportApproxCoords } from './lib/validate.js';
+import { validate, validateContent, reportApproxCoords } from './lib/validate.js';
 import { derive } from './lib/derive.js';
-import { plan } from './lib/planner.js';
-import { LANGS, DEFAULT_LANG, urlPage, urlMountain, urlRoute, fileFor } from './lib/paths.js';
+import { LANGS, DEFAULT_LANG, ACCOUNT_PAGES, urlPage, urlAccount, urlMountain, urlRoute, fileFor } from './lib/paths.js';
 import { layout } from './render/layout.js';
 import * as core from './render/pages-core.js';
-import * as stat from './render/pages-static.js';
+import * as account from './render/pages-account.js';
+import * as plan from './render/pages-plan.js';
+import { BROWSER_LIB } from './render/pages-plan.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -33,11 +34,7 @@ const raw = {
   huts: readJson('data', 'huts.json')
 };
 const dicts = { sl: readJson('i18n', 'sl.json'), en: readJson('i18n', 'en.json') };
-
-// The national outline, used to draw the no-JS map at build time (src/render/staticmap.js).
-const border = fs.existsSync(path.join(ROOT, 'src', 'assets', 'slovenia.geojson'))
-  ? readJson('src', 'assets', 'slovenia.geojson')
-  : null;
+const content = { tips: readJson('data', 'tips.json'), guide: readJson('data', 'guide.json') };
 
 const report = new Report();
 
@@ -45,10 +42,11 @@ const report = new Report();
 // §7: the build FAILS on the listed conditions. Failing here means no half-correct
 // dist/ is ever produced from bad data.
 validate(raw, report);
+validateContent(content, report);
 reportApproxCoords(raw, report);
 
 // --- 3. derive: commonSection propagation, §2.4 ----------------------------
-const site = derive(raw);
+const site = { ...derive(raw), ...content };
 
 // The propagation is a safety guarantee, so say out loud when it fired.
 for (const r of site.routes) {
@@ -56,9 +54,6 @@ for (const r of site.routes) {
     report.note(dim(`  propagated: ${r.id} "${r.authoredDifficulty}" -> "${r.difficulty}" (commonSection)`));
   }
 }
-
-// --- 4. plan: start time, daylight, lapse rate, §4.2 -----------------------
-const plans = new Map(site.routes.map(r => [r.id, plan(r)]));
 
 if (report.failed) {
   report.print();
@@ -72,7 +67,7 @@ if (checkOnly) {
   process.exit(0);
 }
 
-// --- 5. render both language trees from one data source --------------------
+// --- 4. render both language trees from one data source --------------------
 fs.rmSync(DIST, { recursive: true, force: true });
 
 let pageCount = 0;
@@ -82,59 +77,49 @@ const emit = ({ i18n, url, title, body, activePage, scripts }) => {
   i18n.resetFallback();   // the "not yet translated" notice is per page
 };
 
-const STATIC_PAGES = {
-  advice: stat.advicePage,
-  weather: stat.weatherPage,
-  sources: stat.sourcesPage
-};
-
 for (const lang of LANGS) {
   const i18n = createI18n(lang, dicts, report);
-  const ctx = { i18n, site, border };
+  const ctx = { i18n, site, dict: dicts.sl };
 
-  // The map and the search box live on the home page now; the filters live on browse.
+  // The search box lives on the home page; the filters live on browse.
   emit({ i18n, url: urlPage('home', lang), title: null, body: core.homePage(ctx),
-         activePage: 'home', scripts: ['/assets/map.js', '/assets/search.js'] });
+         activePage: 'home', scripts: ['/assets/search.js', { module: '/assets/tip.js' }] });
   emit({ i18n, url: urlPage('browse', lang), title: i18n.t('browse.heading'), body: core.browsePage(ctx),
          activePage: 'browse', scripts: ['/assets/filters.js'] });
+  emit({ i18n, url: urlPage('plan', lang), title: i18n.t('plan.heading'), body: plan.planPage(ctx),
+         activePage: 'plan', scripts: [{ module: '/assets/plan.js' }] });
+  emit({ i18n, url: urlPage('beginners', lang), title: i18n.t('beginners.heading'), body: plan.beginnersPage(ctx),
+         activePage: 'beginners', scripts: [{ module: '/assets/tip.js' }] });
 
-  for (const [key, render] of Object.entries(STATIC_PAGES)) {
-    emit({ i18n, url: urlPage(key, lang), title: i18n.t(`nav.${key}`), body: render(ctx), activePage: key });
+  for (const key of ACCOUNT_PAGES) {
+    emit({ i18n, url: urlAccount(key, lang), title: i18n.t(`account.${key}`),
+           body: account[`${key}Page`](ctx), activePage: 'profile',
+           scripts: key === 'profile' ? ['/assets/my.js'] : [] });
   }
 
   for (const route of site.routes) {
     emit({ i18n, url: urlRoute(route.id, lang), title: `${route.mountain.name} · ${route.name}`,
-           body: core.routePage({ ...ctx, route, plan: plans.get(route.id) }), activePage: 'browse' });
+           body: core.routePage({ ...ctx, route }), activePage: 'browse',
+           scripts: ['/assets/my.js'] });
   }
 }
 
-// --- 6. assets and machine-readable data ----------------------------------
+// --- 5. assets and machine-readable data ----------------------------------
 for (const f of fs.readdirSync(path.join(ROOT, 'src', 'assets'))) {
   write(path.join('assets', f), fs.readFileSync(path.join(ROOT, 'src', 'assets', f)));
 }
-
-// The pre-rendered elevation grid is a committed asset (npm run terrain). Without it
-// the map still works -- map.js falls back to fetching DEM tiles -- but every visitor
-// pays for what should have been computed once.
-if (!border) {
-  report.warn('src/assets/slovenia.geojson is missing - the home page will render no map for readers without JavaScript');
-}
-if (!fs.existsSync(path.join(ROOT, 'src', 'assets', 'terrain-slovenia.png'))) {
-  report.warn('src/assets/terrain-slovenia.png is missing - run "npm run terrain"; the map will fall back to per-visitor DEM fetches');
+for (const f of BROWSER_LIB) {
+  write(path.join('assets', 'lib', f), fs.readFileSync(path.join(ROOT, 'src', 'lib', f)));
 }
 
-// One JSON payload per language, for the map markers and the client-side filters (§4.1).
+// One JSON payload per language, for the search box on the home page (§4.1).
 for (const lang of LANGS) {
   const i18n = createI18n(lang, dicts, report);
   write(`assets/data.${lang}.json`, JSON.stringify({
     mountains: site.mountains.map(m => ({
-      id: m.id, name: m.name, elevation: m.elevation, region: m.region, coords: m.coords,
-      difficulty: m.hardestDifficulty, url: urlMountain(m.id, lang),
-      summary: i18n.loc(m.summary), routeCount: m.routes.length
+      id: m.id, name: m.name, elevation: m.elevation, region: m.region, url: urlMountain(m.id, lang)
     })),
-    trailheads: site.trailheads.map(t => ({
-      id: t.id, name: t.name, elevation: t.elevation, coords: t.coords, region: t.region
-    })),
+    trailheads: site.trailheads.map(t => ({ id: t.id, name: t.name })),
     routes: site.routes.map(r => ({
       id: r.id, name: r.name, mountainId: r.mountainId, mountainName: r.mountain.name,
       difficulty: r.difficulty, approachDifficulty: r.approachDifficulty,
@@ -143,7 +128,7 @@ for (const lang of LANGS) {
     })),
     labels: Object.fromEntries(Object.keys(dicts.sl)
       .filter(k => k.startsWith('difficulty.') || k.startsWith('region.') ||
-                   k.startsWith('map.') || k.startsWith('filter.') || k.startsWith('search.'))
+                   k.startsWith('filter.') || k.startsWith('search.'))
       .map(k => [k, i18n.t(k)]))
   }));
 }
@@ -159,7 +144,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${urlPage('home', 
 </head><body><p><a href="${urlPage('home', DEFAULT_LANG)}">Kekec</a></p></body></html>
 `);
 
-// --- 7. report -------------------------------------------------------------
+// --- 6. report -------------------------------------------------------------
 report.print({ enCoverage: createI18n('en', dicts, report).coverage() });
 
 if (report.failed) {

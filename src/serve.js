@@ -6,9 +6,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createApi } from './auth/api.js';
+import { openStore } from './auth/store.js';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const PORT = Number(process.env.PORT ?? 8080);
+
+// Accounts: /api/* is answered here, everything else is the static site. The user file
+// is var/db.json (git-ignored); KEKEC_DB points it elsewhere.
+const store = openStore(process.env.KEKEC_DB ?? path.join(ROOT, 'var', 'db.json'));
+store.purgeExpired(new Date());
+
+// Only routes that exist in the guide can be saved or logged.
+const routeIds = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'routes.json'), 'utf8')).map(r => r.id));
+
+const api = createApi({ store, routeIds, secureCookies: process.env.KEKEC_SECURE_COOKIES === '1' });
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,7 +36,9 @@ if (!fs.existsSync(DIST)) {
   process.exit(1);
 }
 
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
+  if (await api(req, res)) return;
+
   const url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   let file = path.join(DIST, url);
 

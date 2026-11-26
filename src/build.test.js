@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Report } from './lib/report.js';
 import { validate } from './lib/validate.js';
 import { derive } from './lib/derive.js';
-import { plan, duration } from './lib/planner.js';
+import { duration } from './lib/planner.js';
 import { createI18n } from './lib/i18n.js';
 import { alternate, urlRoute, urlMountain, urlPage, LANGS } from './lib/paths.js';
 import { harder } from './lib/enums.js';
@@ -183,38 +183,16 @@ test('§2.1: the easiest approach on Triglav still reads zelo-zahtevna', () => {
 });
 
 // --------------------------------------------------------------------------
-// DESIGN.md §4.2 -- the start-time helper, checked against the spec's own examples.
+// Times on the route page.
 // --------------------------------------------------------------------------
 
-test('§4.2: reproduces the worked example for Tominškova pot', () => {
+test('times read the way the guidebooks print them', () => {
   const site = derive(REAL);
   const t = site.routes.find(r => r.id === 'triglav-tominskova');
-  const p = plan(t);
-
-  assert.equal(duration(t.timeUpMin), '6 h 40', 'spec: "Tominškova pot: 6 h 40 up"');
-  assert.equal(p.startBy, '06:30', 'spec: "Leave Vrata by 06:30"');
-  assert.equal(duration(t.totalTimeMin), '11 h 40', 'spec: "11 h 40 round trip"');
-  assert.equal(p.months.find(m => m.month === 9).verdict, 'noFit',
-    'spec: "In September that does not fit in one day from Vrata"');
-  // The spec says "~12 °C". Vrata is 1003 m by DEM (the spec's own ~1015 m was a
-  // round number), so the exact figure is 12.1 -- assert the spec's tolerance, not a
-  // number that would break every time a surveyed elevation is refined.
-  assert.ok(Math.abs(p.deltaC - 12) < 0.5,
-    `spec: "Summit is ~12 °C colder than the trailhead", got ${p.deltaC}`);
-});
-
-test('§4.2: the storm rule is suppressed where it would be noise', () => {
-  const site = derive(REAL);
-  const smarna = site.routes.find(r => r.id === 'smarna-gora-iz-tacna');
-  assert.equal(plan(smarna).stormRelevant, false,
-    'a 1 h walk up a 669 m hill does not need an afternoon-storm deadline');
-  const triglav = site.routes.find(r => r.id === 'triglav-cez-krmo');
-  assert.equal(plan(triglav).stormRelevant, true);
-});
-
-test('§4.2: a short summer route fits the day', () => {
-  const site = derive(REAL);
-  assert.equal(plan(site.routes.find(r => r.id === 'slavnik-iz-podgorja')).worst, 'fits');
+  assert.equal(duration(t.timeUpMin), '6 h 40', 'Tominškova pot: 6 h 40 up');
+  assert.equal(duration(t.totalTimeMin), '11 h 40', 'and 11 h 40 there and back');
+  assert.equal(duration(45), '45 min');
+  assert.equal(duration(120), '2 h');
 });
 
 // --------------------------------------------------------------------------
@@ -223,8 +201,7 @@ test('§4.2: a short summer route fits the day', () => {
 
 test('§3.3: the language switcher lands on the same page, never the homepage', () => {
   const urls = [
-    urlPage('home', 'sl'), urlPage('browse', 'sl'), urlPage('advice', 'sl'),
-    urlPage('weather', 'sl'), urlPage('sources', 'sl'),
+    urlPage('home', 'sl'), urlPage('browse', 'sl'),
     urlMountain('triglav', 'sl'), urlRoute('triglav-tominskova', 'sl')
   ];
   for (const url of urls) {
@@ -316,15 +293,23 @@ test('harder() is a total order over the PZS scale', () => {
 
 import { PAGES } from './lib/paths.js';
 import * as core from './render/pages-core.js';
-import * as stat from './render/pages-static.js';
+import { layout } from './render/layout.js';
 
 const renderCtx = (lang = 'sl') => ({
   i18n: createI18n(lang, DICTS, new Report()),
   site: derive(REAL)
 });
 
-test('the nav is exactly the five surviving pages', () => {
-  assert.deepEqual(PAGES.map(p => p.key), ['home', 'browse', 'advice', 'weather', 'sources']);
+test('the tabs are Domov, Poti, Načrtuj and Profil; the beginners guide is a page without a tab', () => {
+  assert.deepEqual(PAGES.map(p => p.key), ['home', 'browse', 'plan', 'beginners']);
+  assert.deepEqual(NAV_PAGES.map(p => p.key), ['home', 'browse', 'plan']);
+  const i18n = createI18n('sl', DICTS, new Report());
+  const html = layout({ i18n, url: urlPage('plan', 'sl'), title: 'x', body: '', activePage: 'plan' });
+  const tabs = html.match(/<nav class="tabbar"[^>]*>(.*?)<\/nav>/s)[1];
+  const hrefs = [...tabs.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(hrefs, ['/sl/', '/sl/gore/', '/sl/nacrtuj/', '/sl/moj-racun/']);
+  assert.match(tabs, /href="\/sl\/nacrtuj\/" aria-current="page"/);
+  assert.equal((tabs.match(/aria-current/g) ?? []).length, 1);
 });
 
 for (const gone of ['map', 'gear', 'emergency', 'etiquette', 'glossary', 'mountains', 'routes']) {
@@ -349,31 +334,21 @@ test('the merged browse page lists every mountain and every route', () => {
 test('the home page leads with search, beginner routes and a way into the index', () => {
   const html = core.homePage(renderCtx());
   assert.ok(html.includes('id="q"'), 'search input');
-  assert.ok(html.includes('id="map"'), 'map container');
   assert.ok(html.includes(urlPage('browse', 'sl')), 'link to Gore in poti');
-  // Viri is linked once from the footer (every page), not a second time in the body.
-  assert.ok(!html.includes(urlPage('sources', 'sl')), 'the body must not repeat the footer Viri link');
-  // Search and the beginner routes come before the map.
-  assert.ok(html.indexOf('id="q"') < html.indexOf('id="map"'), 'search must precede the map');
   assert.ok(html.indexOf("home.beginnerHeading") === -1, 'heading is rendered, not left as a key');
   assert.ok(!html.includes('id="oprema"'), 'the gear checklist is no longer on the home page');
 });
 
-test('the home page no longer repeats the site name and tagline as a hero', () => {
+test('the home page asks one question, offers one big button and four shortcuts', () => {
   const ctx = renderCtx();
   const html = core.homePage(ctx);
-  // The h1 is still there for document structure, but hidden -- the header already
-  // says the same thing on every page.
-  assert.ok(html.includes('class="visually-hidden"'));
-  assert.ok(!/<p class="lead">/.test(html), 'the lead paragraph should be gone');
-});
-
-test('112 survives inside Nasveti', () => {
-  for (const lang of LANGS) {
-    const html = stat.advicePage({ i18n: createI18n(lang, DICTS, new Report()) });
-    assert.ok(html.includes('tel:112'), `${lang}: no callable 112`);
-    assert.ok(html.includes('id="112"'), `${lang}: no anchor for route pages to link to`);
-  }
+  // The hero is a question, not a repeat of the site name the header already shows.
+  assert.match(html, /<h1>Kam greš danes\?<\/h1>/);
+  assert.ok(!html.includes(`<h1>${DICTS.sl['site.title']}`));
+  assert.match(html, new RegExp(`<a class="cta" href="${urlPage('browse', 'sl')}">`));
+  const tiles = [...html.matchAll(/<a class="tile[^"]*" href="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(tiles, ['/sl/nacrtuj/?step=day', '/sl/nacrtuj/?step=pack', '/sl/nacrtuj/?step=ready', '/sl/za-zacetnike/#sos']);
+  assert.ok(!/<p class="lead">/.test(html), 'no lead paragraph');
 });
 
 test('every mountain has at least one route, so no browse block renders empty', () => {
@@ -417,13 +392,6 @@ test('every mountain anchor a link points at actually exists on the browse page'
     const anchor = urlMountain(r.mountainId, 'sl').split('#')[1];
     assert.ok(html.includes(`id="${anchor}"`), `route ${r.id} links to a missing anchor #${anchor}`);
   }
-});
-
-test('Viri is still a page but not a nav entry', () => {
-  assert.ok(!NAV_PAGES.some(p => p.key === 'sources'), 'sources must be out of the nav');
-  assert.ok(PAGES.some(p => p.key === 'sources'), 'but the page must still be emitted');
-  assert.equal(urlPage('sources', 'sl'), '/sl/viri/');
-  assert.deepEqual(NAV_PAGES.map(p => p.key), ['home', 'browse', 'advice', 'weather']);
 });
 
 test('filters render as checkbox groups, so several can be selected at once', () => {
@@ -488,178 +456,20 @@ test('the browse page has no lead paragraph', () => {
   assert.ok(!core.browsePage(renderCtx()).includes('class="lead"'));
 });
 
-test('Viri no longer carries a data review status section', () => {
+// --------------------------------------------------------------------------
+// The route page.
+// --------------------------------------------------------------------------
+
+test('the route page shows the grade, the facts, the Moja tura box and the way there', () => {
   for (const lang of LANGS) {
-    const html = stat.sourcesPage({ i18n: createI18n(lang, DICTS, new Report()), site: derive(REAL) });
-    assert.ok(!/Stanje pregleda|Data review status/.test(html), `${lang}: review section still present`);
-    assert.ok(!/<details>/.test(html), `${lang}: unreviewed list still present`);
-    // Attribution must survive: it is a licence condition, not a nicety.
-    assert.ok(/OpenStreetMap/.test(html), `${lang}: OSM attribution missing`);
-    assert.ok(/Terrain Tiles/.test(html), `${lang}: DEM attribution missing`);
+    const ctx = renderCtx(lang);
+    const route = ctx.site.routes.find(r => r.id === 'triglav-tominskova');
+    const html = core.routePage({ ...ctx, route });
+    assert.match(html, /class="grade-pair"/);
+    assert.match(html, /<dl class="facts facts-wide">/);
+    assert.ok(html.includes('6 h 40'), `${lang}: time up`);
+    assert.match(html, /data-my-route="triglav-tominskova"/);
+    assert.match(html, /openstreetmap\.org\/\?mlat=/, `${lang}: directions to the trailhead`);
+    assert.ok(!html.includes('[['), `${lang}: no missing i18n keys`);
   }
-});
-
-test('the footer credits the layers the map actually uses', () => {
-  const html = stat.sourcesPage({ i18n: createI18n('en', DICTS, new Report()), site: derive(REAL) });
-  assert.ok(!/OpenTopoMap/.test(html), 'OpenTopoMap is no longer used and must not be credited');
-  assert.ok(/CARTO/.test(html), 'the label layer must be credited');
-});
-
-// --------------------------------------------------------------------------
-// Pre-rendered terrain: the PNG codec, the shipped grid, and the ramp that has to
-// stay identical in two places.
-// --------------------------------------------------------------------------
-
-import { encodePngGrey, encodePngRgb, decodePng } from './lib/png.js';
-import { RAMP, buildRampLut, SLOVENIA } from './lib/terrain.js';
-
-test('the PNG codec round-trips greyscale through the Paeth filter', () => {
-  const w = 137, h = 89;                       // deliberately not a round number
-  const grey = Buffer.alloc(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) grey[y * w + x] = (Math.sin(x / 9) * 60 + Math.cos(y / 7) * 60 + 128) | 0;
-  }
-  const back = decodePng(encodePngGrey(w, h, grey));
-  assert.equal(back.width, w);
-  assert.equal(back.height, h);
-  assert.equal(back.channels, 1);
-  assert.ok(back.data.subarray(0, w * h).equals(grey), 'pixels must survive the filter');
-});
-
-test('the PNG codec round-trips RGB', () => {
-  const w = 64, h = 48, rgb = Buffer.alloc(w * h * 3);
-  for (let i = 0; i < rgb.length; i++) rgb[i] = (i * 7) & 0xff;
-  const back = decodePng(encodePngRgb(w, h, rgb));
-  assert.ok(back.data.subarray(0, rgb.length).equals(rgb));
-});
-
-test('the Paeth filter is what makes the grid shippable', () => {
-  // Smooth data, like terrain. Unfiltered this deflates to several times the size;
-  // the filter is the difference between 354 KB and something not worth shipping.
-  const w = 256, h = 256, grey = Buffer.alloc(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) grey[y * w + x] = (x + y) >> 1;
-  assert.ok(encodePngGrey(w, h, grey).length < w * h / 4,
-    'a smooth grid must compress to well under a quarter byte per pixel');
-});
-
-test('the shipped elevation grid matches its metadata', () => {
-  const meta = readJson('src', 'assets', 'terrain-slovenia.json');
-  const png = decodePng(fs.readFileSync(path.join(ROOT, 'src', 'assets', 'terrain-slovenia.png')));
-  assert.equal(png.width, meta.width);
-  assert.equal(png.height, meta.height);
-  assert.equal(png.channels, 1, 'the grid is elevation, not a rendered image');
-  assert.deepEqual(meta.bounds, SLOVENIA, 'grid bounds must match the map bounds');
-  assert.ok(meta.metresPerStep > 0 && meta.metresPerStep <= 16, 'steps finer than the ramp can show');
-
-  // It has to stay small enough to beat the requests it replaces.
-  const kb = fs.statSync(path.join(ROOT, 'src', 'assets', 'terrain-slovenia.png')).size / 1024;
-  assert.ok(kb < 500, `elevation grid is ${Math.round(kb)} KB; it must stay well under the ~3 MB of DEM tiles it replaces`);
-});
-
-test('the elevation grid actually contains Slovenian terrain', () => {
-  const meta = readJson('src', 'assets', 'terrain-slovenia.json');
-  const png = decodePng(fs.readFileSync(path.join(ROOT, 'src', 'assets', 'terrain-slovenia.png')));
-  let max = 0;
-  for (const v of png.data) if (v > max) max = v;
-  const highest = max * meta.metresPerStep;
-  // Triglav is 2864 m and sits inside the box; downsampling flattens it somewhat.
-  assert.ok(highest > 2300, `highest sample is ${highest} m, too low for the Julian Alps`);
-  assert.ok(highest < 3200, `highest sample is ${highest} m, too high for Slovenia`);
-});
-
-test('the ramp in map.js is identical to the one in terrain.js', () => {
-  // map.js is an ES5 browser file with no module loader, so it carries a copy. Drift
-  // between the two would show as a seam where the pre-rendered overlay meets the
-  // detail tiles.
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'map.js'), 'utf8');
-  const body = src.slice(src.indexOf('var RAMP = ['), src.indexOf('];', src.indexOf('var RAMP = [')) + 1);
-  const stops = [...body.matchAll(/\[\s*(-?\d+)\s*,\s*\[\s*(\d+),\s*(\d+),\s*(\d+)\s*\]\s*\]/g)]
-    .map(m => [Number(m[1]), [Number(m[2]), Number(m[3]), Number(m[4])]]);
-  assert.deepEqual(stops, RAMP, 'src/assets/map.js RAMP has drifted from src/lib/terrain.js');
-});
-
-test('the ramp runs light green at the bottom to near-black at the top', () => {
-  const { lut, LO } = buildRampLut();
-  const at = e => [lut[(e - LO) * 3], lut[(e - LO) * 3 + 1], lut[(e - LO) * 3 + 2]];
-  const lum = c => c[0] * 0.2 + c[1] * 0.7 + c[2] * 0.1;
-  const low = at(0), high = at(2600);
-  assert.ok(lum(low) > 200, `sea level should be light, got ${low}`);
-  assert.ok(lum(high) < 25, `2600 m should be near-black, got ${high}`);
-  // and monotonically darker in between
-  for (let e = 0; e < 2600; e += 100) {
-    assert.ok(lum(at(e)) >= lum(at(e + 100)) - 0.5, `ramp brightens between ${e} and ${e + 100} m`);
-  }
-});
-
-// --------------------------------------------------------------------------
-// The map without JavaScript, and where attribution lives.
-// --------------------------------------------------------------------------
-
-import { staticMap } from './render/staticmap.js';
-
-const BORDER = readJson('src', 'assets', 'slovenia.geojson');
-const homeHtml = (lang = 'sl') => core.homePage({ ...renderCtx(lang), border: BORDER });
-
-test('§4: the home page carries a real map before any script runs', () => {
-  const html = homeHtml();
-  assert.ok(html.includes('id="map-fallback"'), 'no build-time map');
-  assert.ok(/<svg [^>]*viewBox/.test(html), 'fallback must be an inline SVG');
-  assert.ok(/<path class="sm-country"/.test(html), 'country outline missing');
-});
-
-test('every mountain is a marker on the no-JS map, linking to its anchor', () => {
-  const ctx = { ...renderCtx(), border: BORDER };
-  const html = core.homePage(ctx);
-  const svg = html.slice(html.indexOf('id="map-fallback"'), html.indexOf('</svg>'));
-  assert.equal((svg.match(/class="sm-pin/g) || []).length, ctx.site.mountains.length);
-  for (const m of ctx.site.mountains) {
-    assert.ok(svg.includes(urlMountain(m.id, 'sl')), `${m.id} is not linked from the map`);
-  }
-});
-
-test('§4: the no-JS map never encodes difficulty by colour alone', () => {
-  const ctx = { ...renderCtx(), border: BORDER };
-  const html = core.homePage(ctx);
-  const svg = html.slice(html.indexOf('id="map-fallback"'), html.indexOf('</svg>'));
-  // Every pin carries a <title> naming the grade in words.
-  const titles = [...svg.matchAll(/<title>([^<]*)<\/title>/g)].map(m => m[1]);
-  assert.equal(titles.length, ctx.site.mountains.length);
-  for (const t of titles) assert.match(t, / m — .*pot|brezpotje/, `"${t}" has no grade in words`);
-});
-
-test('the no-JS map stays small enough to inline', () => {
-  const html = homeHtml();
-  const svg = html.slice(html.indexOf('<div class="map-fallback"'), html.indexOf('</svg>') + 6);
-  assert.ok(svg.length < 16 * 1024, `inline SVG is ${Math.round(svg.length / 1024)} KB`);
-});
-
-test('staticMap degrades to nothing rather than throwing without a border', () => {
-  assert.equal(staticMap({ site: derive(REAL), i18n: createI18n('sl', DICTS, new Report()), border: null }), '');
-});
-
-test('attribution is page text, and is not duplicated', () => {
-  for (const lang of LANGS) {
-    const html = homeHtml(lang);
-    const at = html.indexOf('map-credit');
-    assert.ok(at !== -1, lang + ': no map-credit line');
-    const credit = html.slice(at, html.indexOf('</p>', at));
-    // ODbL and CARTO both require the credit; it just does not have to sit on the map.
-    assert.ok(credit.includes('OpenStreetMap'), `${lang}: OSM credit missing`);
-    assert.ok(credit.includes('CARTO'), `${lang}: CARTO credit missing`);
-    assert.ok(credit.includes('Terrain Tiles'), `${lang}: elevation credit missing`);
-    assert.equal((credit.match(/Terrain Tiles/g) || []).length, 1, `${lang}: elevation credited twice`);
-  }
-});
-
-test('map.js declares no Leaflet attribution control', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'map.js'), 'utf8');
-  assert.match(src, /attributionControl:\s*false/, 'the floating control must be switched off');
-  assert.ok(!/attribution:\s*'/.test(src), 'layers must not declare their own attribution any more');
-});
-
-test('map.js keeps the fallback when Leaflet cannot load', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'map.js'), 'utf8');
-  // The container may only be removed when there is no build-time map inside it.
-  assert.match(src, /if \(!document\.getElementById\('map-fallback'\)\) el\.remove\(\);/);
-  assert.equal((src.match(/el\.remove\(\)/g) || []).length, 1, 'only giveUp() may remove the container');
 });

@@ -1,16 +1,16 @@
 import { esc, join } from './html.js';
-import { staticMap } from './staticmap.js';
 import { difficultyBadge, gradePair, timeLine, seasonLine, gearList, routeCard } from './components.js';
 import { duration } from '../lib/planner.js';
-import { rank, DIFFICULTY_KEYS } from '../lib/enums.js';
-import { urlMountain, urlRoute, urlPage } from '../lib/paths.js';
+import { DIFFICULTY_KEYS } from '../lib/enums.js';
+import { urlMountain, urlRoute, urlPage, urlPlan } from '../lib/paths.js';
+import { icon } from '../lib/icons.js';
+import { myRouteSection } from './pages-account.js';
+import { tipBox } from './pages-plan.js';
 
-const ARSO = 'https://meteo.arso.gov.si/met/sl/weather/fproduct/';
-const KREDARICA = 'https://meteo.arso.gov.si/met/sl/service/';
 const directions = (c) => `https://www.openstreetmap.org/?mlat=${c[0]}&mlon=${c[1]}#map=15/${c[0]}/${c[1]}`;
 
 /** Fold diacritics: a visitor without a Slovenian keyboard types "storzic". */
-const fold = (s) => (s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const fold = (s) => (s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /**
  * Everything a row can be matched on, baked into the HTML at build time so the browse
@@ -42,8 +42,13 @@ function filterControls(i18n, site, total) {
   }</label>`))}
 </fieldset>`;
 
+  // Difficulty is the question everyone asks, so its chips are always shown; the ten
+  // regions fold away until asked for.
   return `${boxes('difficulty', difficulties, i18n.t('filter.difficulty'))}
-${boxes('region', regions, i18n.t('filter.region'))}
+<details>
+  <summary>${esc(i18n.t('filter.moreRegions'))}</summary>
+  ${boxes('region', regions, i18n.t('filter.region'))}
+</details>
 <p class="filter-status">
   <span id="f-count">${total}</span> / ${total} &middot; ${esc(i18n.t('filter.count'))}
   <button type="button" id="f-clear" class="link-button" hidden>${esc(i18n.t('filter.clear'))}</button>
@@ -51,34 +56,19 @@ ${boxes('region', regions, i18n.t('filter.region'))}
 }
 
 /** The search box. Used on the home page and, with a different target, on browse. */
-function searchBox(i18n, { id = 'q', results = true } = {}) {
+function searchBox(i18n, { id = 'q', results = true, hideLabel = false } = {}) {
   return `<div class="search">
-  <label class="search-label" for="${id}">${esc(i18n.t('search.label'))}</label>
+  <label class="${hideLabel ? 'visually-hidden' : 'search-label'}" for="${id}">${esc(i18n.t('search.label'))}</label>
   <input type="search" id="${id}" autocomplete="off" placeholder="${esc(i18n.t('search.placeholder'))}"${
     results ? ' aria-controls="search-results"' : ''}>
   ${results ? '<ul class="search-results" id="search-results" hidden></ul>' : ''}
 </div>`;
 }
 
-/**
- * Map attribution.
- *
- * It sits under the map as ordinary page text rather than in Leaflet's floating control,
- * which stacked four clauses -- one of them duplicated -- over the bottom of the picture.
- * ODbL and CARTO's terms require the credit to be present and legible; neither requires
- * it to be an overlay. The Viri page carries the full licensing detail.
- */
-function mapCredit(i18n) {
-  return [
-    '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> ' +
-      (i18n.lang === 'sl' ? 'sodelavci' : 'contributors'),
-    '&copy; <a href="https://carto.com/attributions" rel="noopener">CARTO</a>',
-    (i18n.lang === 'sl' ? 'višine' : 'elevation') +
-      ': <a href="https://registry.opendata.aws/terrain-tiles/" rel="noopener">Terrain Tiles</a>'
-  ].join(' &middot; ');
-}
+export function homePage({ i18n, site }) {
+  const t = (k, vars) => esc(i18n.t(k, vars));
+  const plan = urlPage('plan', i18n.lang);
 
-export function homePage({ i18n, site, border }) {
   // "3 genuinely beginner-friendly routes" (§6). Beginner-friendly means the FULL
   // route grade is lahka -- not the approach grade. Sorting on approach here would
   // put Triglav čez Krmo on the front page, which is the exact failure §2.1 exists
@@ -88,32 +78,47 @@ export function homePage({ i18n, site, border }) {
     .sort((a, b) => a.gainM - b.gainM)
     .slice(0, 3);
 
-  // The site name and tagline are already in the header on every page, so the home
-  // page carries no repeat of them -- but it still needs an h1 for structure.
-  return `<h1 class="visually-hidden">${esc(i18n.t('site.title'))} — ${esc(i18n.t('site.tagline'))}</h1>
+  // Weather, gear and fitness are all about one route on one day, so those tiles open
+  // the planner on that step; it asks for the route first if none is chosen yet.
+  const tiles = [
+    { href: `${plan}?step=day`, icon: 'weather', key: 'weather' },
+    { href: `${plan}?step=pack`, icon: 'backpack', key: 'gear' },
+    { href: `${plan}?step=ready`, icon: 'heart', key: 'fitness' },
+    { href: `${urlPage('beginners', i18n.lang)}#sos`, icon: 'shield', key: 'safety', cls: 'tile-sos' }
+  ];
 
-<section class="home-top">
-  ${searchBox(i18n)}
-
-  <h2>${esc(i18n.t('home.beginnerHeading'))}</h2>
-  <p class="muted">${esc(i18n.t('home.beginnerLead'))}</p>
-  <div class="grid">${join(beginner.map(r => routeCard(r, i18n)))}</div>
-
-  <p><a class="button" href="${esc(urlPage('browse', i18n.lang))}">${esc(i18n.t('nav.browse'))}</a></p>
+  return `<section class="hero">
+  <h1>${t('home.heroTitle')}</h1>
+  <p>${t('home.heroLead')}</p>
+  ${searchBox(i18n, { hideLabel: true })}
 </section>
 
-<div id="map" class="map">${staticMap({ site, i18n, border })}</div>
-<p class="muted map-note">${esc(i18n.t('map.note'))}</p>
-<p class="muted map-credit">${mapCredit(i18n)}</p>`;
+<a class="cta" href="${esc(urlPage('browse', i18n.lang))}">${icon('mountain')}<span><strong>${t('home.cta')}</strong><small>${t('home.ctaHint', { routes: site.routes.length })}</small></span>${icon('chevron')}</a>
+
+<nav class="tiles" aria-label="${t('home.tilesLabel')}">
+${join(tiles.map(x => `  <a class="tile${x.cls ? ` ${x.cls}` : ''}" href="${esc(x.href)}">${icon(x.icon)}<span>${t(`home.tile.${x.key}`)}</span><small>${t(`home.tile.${x.key}.hint`)}</small></a>`))}
+</nav>
+
+<section>
+  <h2>${t('home.beginnerHeading')}</h2>
+  <p class="muted">${t('home.beginnerLead')}</p>
+  <div class="grid">${join(beginner.map(r => routeCard(r, i18n)))}</div>
+  <p><a href="${esc(urlPage('beginners', i18n.lang))}">${t('home.beginnersLink')}</a></p>
+</section>
+
+${site.tips ? tipBox(i18n, site.tips) : ''}`;
 }
 
 export function browsePage({ i18n, site }) {
   const blocks = site.mountains.map(m => {
+    // The whole row is the link: on a phone the name alone is too small a target.
     const rows = m.routes.map(r => `<li class="route-row" data-difficulty="${esc(r.difficulty)}">
-  <a href="${esc(urlRoute(r.id, i18n.lang))}">${esc(r.name)}</a>
+  <a href="${esc(urlRoute(r.id, i18n.lang))}">
+  <span class="rr-name">${esc(r.name)}</span>
   ${difficultyBadge(r.difficulty, i18n, { small: true })}
   ${r.approachDifficulty ? `<span class="muted">${esc(i18n.t('label.approachDifficulty'))}: ${esc(i18n.t(`difficulty.${r.approachDifficulty}`))}</span>` : ''}
   <span class="muted num">${r.gainM} m &middot; ${esc(duration(r.timeUpMin))}</span>
+  </a>
 </li>`);
 
     return `<section class="mountain-block" id="${esc(m.id)}" data-region="${esc(m.region)}" data-mountain="${esc(m.id)}"
@@ -139,14 +144,20 @@ ${searchBox(i18n, { id: 'browse-q', results: false })}
 <p class="notice" id="no-results" hidden>${esc(i18n.t('filter.none'))}</p>`;
 }
 
-export function routePage({ i18n, site, route, plan }) {
+export function routePage({ i18n, route }) {
+  const t = (k) => esc(i18n.t(k));
   const m = route.mountain;
   const th = route.trailhead;
   const cs = route.commonSection;
 
+  // The three numbers people compare first, as on the design sheet; the rest folds away.
+  const keyFacts = [
+    ['clock', i18n.t('label.timeUp'),
+     `${esc(duration(route.timeUpMin))}<span class="muted">${t('label.oneWay')} &middot; ~${esc(duration(route.totalTimeMin))} ${t('label.return')}</span>`],
+    ['distance', i18n.t('label.distance'), `${route.distanceKm} km`],
+    ['gain', i18n.t('label.gain'), `${route.gainM} m`]
+  ];
   const facts = [
-    [i18n.t('label.gain'), `${route.gainM} m`],
-    [i18n.t('label.distance'), `${route.distanceKm} km`],
     [i18n.t('label.timeUp'), timeLine(route, i18n)],
     [i18n.t('label.timeDown'), esc(duration(route.timeDownMin))],
     [i18n.t('label.season'), seasonLine(route, i18n)],
@@ -155,71 +166,51 @@ export function routePage({ i18n, site, route, plan }) {
     [i18n.t('label.trailhead'), `${esc(th?.name ?? '')} <span class="muted">${th?.elevation ?? ''} m</span>`]
   ];
 
-  // §4.2, the start-time helper. All three lines are static text computed at build.
-  const stormBlock = plan.stormRelevant ? `<p class="planner-headline">
-  ${esc(i18n.t('planner.startBy'))} <strong>${esc(plan.startBy)}</strong>
-  <span class="muted">(${esc(duration(route.timeUpMin))} + ${plan.breaksUp} min ${esc(i18n.t('planner.breaks'))})</span>
-</p>
-<p class="muted">${esc(i18n.t('planner.stormRule'))}</p>` : '';
-
-  const daylightMsg = { fits: 'planner.daylightFits', tight: 'planner.daylightTight', noFit: 'planner.daylightNoFit' }[plan.worst];
-  const monthsNoFit = plan.months.filter(x => x.verdict !== 'fits').map(x => i18n.t(`month.${x.month}`));
-  const daylightBlock = `<h3>${esc(i18n.t('planner.daylightHeading'))}</h3>
-<p>~${esc(duration(plan.roundTripMin))} ${esc(i18n.t('planner.roundTrip'))}. ${esc(i18n.t(daylightMsg))}
-${monthsNoFit.length ? `<span class="muted">(${esc(monthsNoFit.join(', '))})</span>` : ''}</p>`;
-
-  const lapseBlock = plan.deltaC != null ? `<h3>${esc(i18n.t('planner.lapseHeading'))}</h3>
-<p>${esc(i18n.t('planner.lapseLine', { delta: String(plan.deltaC).replace('.', i18n.lang === 'sl' ? ',' : '.') }))}</p>
-<p class="muted">${esc(i18n.t('planner.lapseNote'))} ${plan.trailheadElevation} m &rarr; ${plan.summitElevation} m.</p>` : '';
-
-  return `<p class="crumb"><a href="${esc(urlMountain(m.id, i18n.lang))}">${esc(i18n.t('nav.browse'))} &rsaquo; ${esc(m.name)}</a></p>
-<h1>${esc(m.name)} &middot; ${esc(route.name)}</h1>
-${gradePair(route, i18n)}
+  return `<a class="back" href="${esc(urlMountain(m.id, i18n.lang))}">${icon('back')}${t('nav.browse')}</a>
+<div class="route-hero" aria-hidden="true"></div>
+<div class="route-head">
+  <h1>${esc(m.name)} &middot; ${esc(route.name)}</h1>
+  <p class="elev">${m.elevation} m &middot; ${esc(i18n.t(`region.${m.region}`))}</p>
+  ${gradePair(route, i18n)}
+</div>
 
 ${cs ? `<aside class="warning" role="note">
-  <h2>${esc(i18n.t('label.commonSection'))}: ${esc(cs.name)}</h2>
+  <h2>${t('label.commonSection')}: ${esc(cs.name)}</h2>
   <p><strong>${esc(i18n.loc(cs.note, `mountain ${m.id} commonSection.note`))}</strong></p>
   <p>${esc(i18n.t(`difficulty.${cs.difficulty}.desc`))}</p>
 </aside>` : ''}
 
+<ul class="keyfacts">
+${join(keyFacts.map(([ic, k, v]) => `  <li>${icon(ic)}<span class="kf-label">${esc(k)}</span><span class="kf-value">${v}</span></li>`))}
+</ul>
+
 <p>${esc(i18n.loc(route.description, `route ${route.id} description`))}</p>
 
-<section>
-  <h2>${esc(i18n.t('label.description'))}</h2>
+<a class="button button-block" href="${esc(urlPlan(route.id, i18n.lang))}">${icon('heart')}${t('plan.thisRoute')}${icon('chevron', 'icon-end')}</a>
+
+<section class="panel">
+  <h2>${t('label.gear')}</h2>
+  ${gearList(route.gear, i18n)}
+  <p><a href="${esc(urlPlan(route.id, i18n.lang, 'pack'))}">${t('route.fullGearList')}</a></p>
+</section>
+
+<details class="panel more">
+  <summary>${t('route.more')}</summary>
   <dl class="facts facts-wide">${join(facts.map(([k, v]) =>
     `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`))}</dl>
-</section>
+</details>
 
-<section class="planner">
-  <h2>${esc(i18n.t('planner.heading'))}</h2>
-  ${stormBlock}
-  ${daylightBlock}
-  ${lapseBlock}
-</section>
-
-<section>
-  <h2>${esc(i18n.t('label.gear'))}</h2>
-  ${gearList(route.gear, i18n)}
-</section>
-
-<section>
-  <h2>${esc(i18n.t('nav.weather'))}</h2>
-  <ul class="plain-list">
-    <li><a href="${ARSO}" rel="noopener">ARSO</a></li>
-    <li><a href="${KREDARICA}" rel="noopener">Kredarica, 2514 m</a></li>
-  </ul>
-  <p class="muted"><a href="${esc(urlPage('advice', i18n.lang))}#112">${esc(i18n.t('advice.emergencyHeading'))}</a></p>
-</section>
-
-<section>
-  <h2>${esc(i18n.t('label.directions'))}</h2>
+<section class="panel">
+  <h2>${t('label.directions')}</h2>
   <p>${esc(i18n.loc(th?.access, `trailhead ${th?.id} access`))}</p>
   <p>${esc(i18n.loc(th?.parking, `trailhead ${th?.id} parking`))}</p>
-  ${th ? `<p><a class="button" href="${esc(directions(th.coords))}" rel="noopener">${esc(i18n.t('label.directions'))}</a></p>` : ''}
+  ${th ? `<p><a class="button button-quiet" href="${esc(directions(th.coords))}" rel="noopener">${icon('distance')}${t('route.openMap')}</a></p>` : ''}
 </section>
 
+${myRouteSection({ i18n, route })}
+
 <section class="provenance">
-  <h2>${esc(i18n.t('label.verified'))}</h2>
+  <h2>${t('label.verified')}</h2>
   <p class="muted">${esc(route.verified.source)} &middot; ${esc(route.verified.date)}</p>
   ${route.verified.secondReader
     ? `<p class="muted">2. bralec / second reader: ${esc(route.verified.secondReader)}</p>`

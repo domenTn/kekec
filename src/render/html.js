@@ -16,6 +16,10 @@ export function attrs(obj) {
     .join('');
 }
 
-/** JSON safe to inline inside a <script> element. */
+/**
+ * JSON safe to inline inside a <script> element. The replacement has to be the six
+ * characters backslash-u-0-0-3-c: written with a single backslash in a JS string it is
+ * "<" again, and "</script>" inside the data would end the element.
+ */
 export const jsonScript = (data) =>
-  JSON.stringify(data).replace(/</g, '\u003c').replace(/-->/g, '--\u003e');
+  JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');

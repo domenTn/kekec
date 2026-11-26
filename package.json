@@ -7,10 +7,10 @@
   "scripts": {
     "build": "node src/build.js",
     "check": "node src/build.js --check",
-    "test": "node --test src/build.test.js",
+    "test": "node --test src/*.test.js",
     "serve": "node src/serve.js",
     "dev": "node src/build.js && node src/serve.js",
-    "terrain": "node src/prerender-terrain.js"
+    "db": "node --no-warnings src/export-sql.js"
   },
   "engines": {
     "node": ">=20"

@@ -14,9 +14,11 @@ export const DEFAULT_LANG = 'sl';   // "/" serves SI
 const SEGMENTS = {
   mountains: { sl: 'gore',    en: 'mountains' },
   routes:    { sl: 'poti',    en: 'routes' },
-  advice:    { sl: 'nasveti', en: 'advice' },
-  weather:   { sl: 'vreme',   en: 'weather' },
-  sources:   { sl: 'viri',    en: 'sources' }
+  login:     { sl: 'prijava', en: 'login' },
+  register:  { sl: 'registracija', en: 'register' },
+  profile:   { sl: 'moj-racun', en: 'my-account' },
+  plan:      { sl: 'nacrtuj', en: 'plan' },
+  beginners: { sl: 'za-zacetnike', en: 'beginners' }
 };
 
 export function segment(name, lang) {
@@ -31,23 +33,29 @@ export function segment(name, lang) {
  * `browse` is the merged Gore + Poti index: mountains and their routes are one
  * hierarchy, not two parallel lists, so they get one page and one nav entry. It lives
  * on the `mountains` segment because a mountain is the parent of a route -- route
- * detail pages keep their own `routes` segment but no longer have an index of their own.
+ * detail pages keep their own `routes` segment but have no index of their own.
  *
- * The map moved onto the home page, so there is no separate Zemljevid page; the gear
- * checklist moved to the foot of the home page, so there is no separate Oprema page.
+ * `plan` is the prototype's centre: pick a route and a day, and it rates the route for
+ * your fitness, shows the weather, the start and return times and the water and food.
+ * `beginners` is the short guide with the safety tip of the day and the 112 card. It is
+ * not a tab: the home page's "Varnost / SOS" tile and the planner lead to it, and the
+ * fourth tab is the account.
  */
 export const PAGES = [
-  { key: 'home',    segment: null },
-  { key: 'browse',  segment: 'mountains' },
-  { key: 'advice',  segment: 'advice' },
-  { key: 'weather', segment: 'weather' },
-  // Viri stays a page -- OSM's ODbL attribution has to live somewhere -- but it is a
-  // reference, not a destination, so it is linked from the foot of the home page and
-  // the footer rather than taking a slot in the nav.
-  { key: 'sources', segment: 'sources', nav: false }
+  { key: 'home',      segment: null },
+  { key: 'browse',    segment: 'mountains' },
+  { key: 'plan',      segment: 'plan' },
+  { key: 'beginners', segment: 'beginners', nav: false }
 ];
 
-/** The pages that appear in the header nav. */
+/**
+ * Account pages. Kept out of PAGES on purpose: they are reached from the header's
+ * account links, not from the nav, and they only work where the /api/ server runs.
+ */
+export const ACCOUNT_PAGES = ['login', 'register', 'profile'];
+export const urlAccount = (key, lang) => `/${lang}/${segment(key, lang)}/`;
+
+/** The pages that get a tab (the account tab is added by the layout). */
 export const NAV_PAGES = PAGES.filter(p => p.nav !== false);
 
 // --- URL builders. All return site-absolute paths with a trailing slash, because
@@ -71,6 +79,12 @@ export const urlPage      = (key, lang) => {
  */
 export const urlMountain  = (id, lang) => `${urlPage('browse', lang)}#${id}`;
 export const urlRoute     = (id, lang) => `/${lang}/${segment('routes', lang)}/${id}/`;
+/**
+ * The planner with a route already chosen and, optionally, the step to open
+ * ("ready", "day" or "pack"). The query keys are the same in both languages.
+ */
+export const urlPlan      = (routeId, lang, step) => `${urlPage('plan', lang)}?${new URLSearchParams(
+  Object.entries({ route: routeId, step }).filter(([, v]) => v))}`;
 
 /** Output file for a site-absolute URL: "/sl/gore/triglav/" -> "sl/gore/triglav/index.html" */
 export const fileFor = (url) => `${url.replace(/^\/|\/$/g, '')}/index.html`.replace(/^\//, '');

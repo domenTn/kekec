@@ -212,3 +212,28 @@ export function reportApproxCoords({ mountains, trailheads }, report) {
     );
   }
 }
+
+/**
+ * Tips of the day (data/tips.json) and the beginner guide (data/guide.json). Text only,
+ * so the rules are short: ids are unique slugs and every text has its Slovenian version.
+ * A missing English text is not an error here -- i18n.loc() warns and falls back (§3.3).
+ */
+export function validateContent({ tips, guide }, report) {
+  if (!Array.isArray(tips) || tips.length === 0) report.fail('data/tips.json must list at least one tip');
+  else {
+    checkCollection(tips.map(x => ({ ...x, name: x.id })), 'tip', report);
+    for (const x of tips) if (!x.text?.sl) report.fail(`tip "${x.id}" has no Slovenian text`);
+  }
+
+  if (!guide?.lead?.sl) report.fail('data/guide.json has no Slovenian lead');
+  const sections = guide?.sections ?? [];
+  if (!sections.length) report.fail('data/guide.json has no sections');
+  checkCollection(sections.map(s => ({ ...s, name: s.id })), 'guide section', report);
+  for (const s of sections) {
+    if (!s.title?.sl) report.fail(`guide section "${s.id}" has no Slovenian title`);
+    if (!s.items?.length) report.fail(`guide section "${s.id}" is empty`);
+    (s.items ?? []).forEach((item, k) => {
+      if (!item?.sl) report.fail(`guide section "${s.id}" item ${k + 1} has no Slovenian text`);
+    });
+  }
+}

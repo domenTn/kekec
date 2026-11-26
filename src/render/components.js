@@ -1,7 +1,7 @@
 import { esc, join, attrs } from './html.js';
-import { GEAR, GEAR_TIERS } from '../lib/enums.js';
 import { duration } from '../lib/planner.js';
 import { urlRoute } from '../lib/paths.js';
+import { icon } from '../lib/icons.js';
 
 // §4, accessibility: "never encode difficulty by colour alone -- always pair with a
 // label or icon". Every badge therefore carries the word, and the shape is a second,
@@ -56,33 +56,25 @@ export function seasonLine(route, i18n) {
   return join([range, note && `<span class="muted">${esc(note)}</span>`], ' &middot; ');
 }
 
-export function gearList(keys, i18n, { grouped = false } = {}) {
+export function gearList(keys, i18n) {
   if (!keys?.length) return '';
-  if (!grouped) {
-    return `<ul class="gear">${keys.map(k => `<li>${esc(i18n.t(`gear.${k}`))}</li>`).join('')}</ul>`;
-  }
-  return join(GEAR_TIERS.map(tier => {
-    const inTier = keys.filter(k => GEAR[k].tier === tier);
-    if (!inTier.length) return '';
-    return `<section class="gear-tier"><h3>${esc(i18n.t(`gearTier.${tier}`))}</h3>` +
-      `<ul class="gear checklist">${inTier.map(k =>
-        `<li><label><input type="checkbox"> ${esc(i18n.t(`gear.${k}`))}</label></li>`).join('')}</ul></section>`;
-  }));
+  return `<ul class="gear">${keys.map(k => `<li>${esc(i18n.t(`gear.${k}`))}</li>`).join('')}</ul>`;
 }
 
+/**
+ * A route as one tappable card: mountain and height, the grade, the route name, and the
+ * two numbers a beginner compares first (time up and height gain).
+ */
 export function routeCard(route, i18n) {
-  return `<article class="card"${attrs({
+  return `<a class="route-card" href="${esc(urlRoute(route.id, i18n.lang))}"${attrs({
     'data-difficulty': route.difficulty,
-    'data-approach': route.approachDifficulty ?? '',
-    'data-region': route.mountain?.region ?? '',
     'data-gain': route.gainM
   })}>
-  <h3><a href="${esc(urlRoute(route.id, i18n.lang))}">${esc(route.mountain?.name)} &middot; ${esc(route.name)}</a></h3>
-  ${gradePair(route, i18n)}
-  <dl class="facts">
-    <div><dt>${esc(i18n.t('label.gain'))}</dt><dd>${route.gainM} m</dd></div>
-    <div><dt>${esc(i18n.t('label.timeUp'))}</dt><dd>${timeLine(route, i18n)}</dd></div>
-    <div><dt>${esc(i18n.t('label.trailhead'))}</dt><dd>${esc(route.trailhead?.name ?? '')}</dd></div>
-  </dl>
-</article>`;
+  <span class="rc-top"><span>${esc(route.mountain?.name)} &middot; ${route.mountain?.elevation} m</span>${difficultyBadge(route.difficulty, i18n, { small: true })}</span>
+  <strong>${esc(route.name)}</strong>
+  <span class="rc-facts">
+    <span>${icon('clock')}${esc(duration(route.timeUpMin))} <span class="visually-hidden">${esc(i18n.t('label.oneWay'))}</span></span>
+    <span>${icon('gain')}${route.gainM} m</span>
+  </span>
+</a>`;
 }
