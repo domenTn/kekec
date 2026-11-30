@@ -1,0 +1,74 @@
+{
+  "lead": {
+    "sl": "Kratek vodič za prve ture v slovenskih gorah: kako izbrati pot, kaj vzeti s seboj, kako se obnašati na poti in kaj narediti, ko gre kaj narobe.",
+    "en": "A short guide to your first hikes in the Slovenian mountains: how to choose a route, what to bring, how to behave on the trail and what to do when something goes wrong."
+  },
+  "sections": [
+    {
+      "id": "izbira",
+      "title": { "sl": "1. Izberi pravo pot", "en": "1. Choose the right route" },
+      "items": [
+        { "sl": "Poti so ocenjene po lestvici Planinske zveze Slovenije: lahka, zahtevna in zelo zahtevna. Za začetek izberi lahko pot.",
+          "en": "Routes are graded on the Alpine Association of Slovenia (PZS) scale: lahka (easy), zahtevna (difficult) and zelo zahtevna (very difficult). Start with a lahka route." },
+        { "sl": "Poglej obe oceni: pristop je lahko lahek, zadnji del do vrha pa zelo zahteven. Velja težja ocena.",
+          "en": "Look at both grades: the approach can be easy while the last section to the summit is very difficult. The harder grade is the one that counts." },
+        { "sl": "Poleg zahtevnosti šteje še višinska razlika. Povprečen pohodnik naredi 300 do 400 višinskih metrov na uro.",
+          "en": "Apart from the grade, the height gain matters. An average hiker climbs 300 to 400 metres an hour." },
+        { "sl": "Na strani Načrtuj turo izpolni kratek kondicijski profil in Kekec bo vsako pot ocenil tudi glede na tvojo kondicijo.",
+          "en": "On the Plan a hike page, fill in the short fitness profile and Kekec will also rate every route against your fitness." }
+      ]
+    },
+    {
+      "id": "pred-odhodom",
+      "title": { "sl": "2. Pred odhodom", "en": "2. Before you go" },
+      "items": [
+        { "sl": "Preveri vremensko napoved za dan ture, tudi za vrh, ne samo za dolino. Napovedi ARSO so na meteo.arso.gov.si.",
+          "en": "Check the forecast for the day of the hike, for the summit as well as the valley. ARSO's forecasts are at meteo.arso.gov.si." },
+        { "sl": "Preveri sezono poti in ali so koče odprte. Spomladi in jeseni je v višjih legah lahko sneg.",
+          "en": "Check the route's season and whether the huts are open. In spring and autumn there can be snow higher up." },
+        { "sl": "Izračunaj, kdaj moraš oditi, da se vrneš pred sončnim zahodom, in domačim povej, kam greš.",
+          "en": "Work out when you need to leave to be back before sunset, and tell someone at home where you are going." }
+      ]
+    },
+    {
+      "id": "oprema",
+      "title": { "sl": "3. Kaj vzeti s seboj", "en": "3. What to bring" },
+      "items": [
+        { "sl": "Pohodni čevlji z dobrim podplatom, nahrbtnik, vetrovka in topla plast, tudi poleti.",
+          "en": "Hiking boots with a good sole, a rucksack, a windproof jacket and a warm layer, even in summer." },
+        { "sl": "Dovolj vode in hrane. Koliko, ti izračuna kalkulator na strani Načrtuj turo.",
+          "en": "Enough water and food. The calculator on the Plan a hike page works out how much." },
+        { "sl": "Prva pomoč, čelna svetilka, napolnjen telefon in zemljevid.",
+          "en": "A first-aid kit, a headlamp, a charged phone and a map." },
+        { "sl": "Poleti še kapa in sončna krema, na zahtevnejših poteh čelada.",
+          "en": "In summer a hat and sun cream as well, and a helmet on harder routes." }
+      ]
+    },
+    {
+      "id": "na-poti",
+      "title": { "sl": "4. Na poti", "en": "4. On the trail" },
+      "items": [
+        { "sl": "Hodi v svojem tempu in počivaj na približno vsako uro. Jej in pij sproti.",
+          "en": "Walk at your own pace and rest roughly every hour. Eat and drink as you go." },
+        { "sl": "Sledi markacijam (rdeč krog z belo sredino) in ne ubiraj bližnjic.",
+          "en": "Follow the markings (a red ring with a white centre) and do not take shortcuts." },
+        { "sl": "Ko pride ura, ob kateri si se nameraval obrniti, se obrni, tudi če vrh ni več daleč.",
+          "en": "When your turnaround time comes, turn back, even if the summit is close." },
+        { "sl": "Pozdravi druge planince, odpadke odnesi v dolino in ne odvrzi kamnov.",
+          "en": "Greet other hikers, carry your rubbish back down and never throw stones." }
+      ]
+    },
+    {
+      "id": "v-sili",
+      "title": { "sl": "5. Ko gre kaj narobe", "en": "5. When something goes wrong" },
+      "items": [
+        { "sl": "Pokliči 112. Povej, kje si (lokacijo lahko prebereš iz telefona), kaj se je zgodilo in koliko ljudi potrebuje pomoč.",
+          "en": "Call 112. Say where you are (your phone can show your location), what happened and how many people need help." },
+        { "sl": "Ostani na varnem mestu, obleci se toplo in ne hodi naprej, če ne veš, kam.",
+          "en": "Stay somewhere safe, put on warm clothes and do not walk on if you do not know where you are going." },
+        { "sl": "Brez signala uporabi alpski znak za pomoč: šest znakov v minuti, nato minuta premora.",
+          "en": "Without a signal, use the Alpine distress signal: six signals a minute, then a minute's pause." }
+      ]
+    }
+  ]
+}
