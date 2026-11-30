@@ -1,7 +1,0 @@
-node_modules/
-dist/
-var/
-porocila/
-*.log
-.DS_Store
-Thumbs.db
