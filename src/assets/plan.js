@@ -6,7 +6,7 @@
    answers as text. Requests: the forecast from Open-Meteo (only the route's two
    coordinate pairs are sent) and, where the account server runs, /api/fitness. */
 import { parseFitness, rateRoute, suggestRoutes } from './lib/fitness.js';
-import { dayPlan, clock, duration, parseClock, reminderIcs } from './lib/planner.js';
+import { dayPlan, planProblems, clock, duration, parseClock, reminderIcs } from './lib/planner.js';
 import { provisions, parseWeight, typicalTemperature, DEFAULT_WEIGHT_KG } from './lib/nutrition.js';
 import { forecastUrl, forecastAvailable, assess, outlook } from './lib/weather.js';
 import { crowdLevel, quieterDays } from './lib/crowd.js';
@@ -32,6 +32,7 @@ function start() {
   const t = (key, vars = {}) => (L[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   const num = (x) => Number(x).toLocaleString(locale, { maximumFractionDigits: 2 });
   const oneDecimal = (x) => Math.round(x * 10) / 10;
+  const degrees = (x) => num(Math.round(x) || 0);   // never "-0 °C"
   const longDate = (iso) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
     .format(new Date(`${iso}T00:00:00Z`));
 
@@ -86,6 +87,9 @@ function start() {
     browseHint: root.querySelector('[data-browse-hint]'),
     date: root.querySelector('#p-date'),
     form: root.querySelector('[data-fitness-form]'),
+    readyHeading: root.querySelector('[data-ready-heading]'),
+    readyLead: root.querySelector('[data-ready-lead]'),
+    readyNext: root.querySelector('[data-step="ready"] [data-next]'),
     status: root.querySelector('[data-fitness-status]'),
     summary: root.querySelector('[data-profile-summary]'),
     tags: root.querySelector('[data-profile-tags]'),
@@ -95,6 +99,8 @@ function start() {
     suggestList: root.querySelector('[data-suggest-list]'),
     steps: root.querySelector('.steps'),
     start: root.querySelector('#p-start'),
+    startHint: root.querySelector('[data-start-hint]'),
+    routeCard: root.querySelector('.plan-route'),
     weight: root.querySelector('#p-weight'),
     temp: root.querySelector('#p-temp'),
     tempSource: root.querySelector('[data-temp-source]'),
@@ -224,8 +230,16 @@ function start() {
 
   // --- render ------------------------------------------------------------------------------
   function update() {
+    render();
+    renderSteps();
+  }
+
+  function render() {
     const route = byId.get(els.route.value);
     const date = els.date.value;
+    // The steps are about one route: without one only the questions and suggestions show.
+    if (!route) state.step = 'ready';
+    els.steps.hidden = !route;
 
     const q = new URLSearchParams();
     if (route) q.set('route', route.id);
@@ -236,7 +250,6 @@ function start() {
     if (route) local.set(KEYS.last, { route: route.id, date, name: `${route.mountain} · ${route.name}` });
 
     for (const s of STEPS) setStatus(s, null, '');
-    renderSteps();
     renderRouteHead(route);
     markOptions();
 
@@ -244,8 +257,6 @@ function start() {
     renderReady(route, rating);
     renderSuggestions(route, rating);
 
-    for (const el of root.querySelectorAll('[data-need-route]')) el.hidden = Boolean(route);
-    for (const el of root.querySelectorAll('[data-needs-route]')) el.hidden = !route;
     if (!route) { state.plan = null; return; }
     if (!ISO.test(date)) {
       state.plan = null;
@@ -282,15 +293,18 @@ function start() {
 
     const p = renderFood(route, plan, date, upMin, downMin, weather);
     renderPack(route, plan, date, p);
-    renderDone(route, plan, past);
+    renderDone(route, plan, past, planProblems({ rating, weather, plan }));
   }
 
+  /** A step behind the current one counts as done only if it gave an answer: skipping the
+      questions leaves step 1 open, with "4 vprašanja" under it. */
   function renderSteps() {
     const at = STEPS.indexOf(state.step);
     for (const b of root.querySelectorAll('[data-goto]')) {
       const i = STEPS.indexOf(b.dataset.goto);
+      const answered = /\bs-(good|caution|bad)\b/.test(b.querySelector('[data-step-status]').className);
       if (i === at) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-      b.classList.toggle('done', i < at);
+      b.classList.toggle('done', i < at && answered);
     }
     for (const s of root.querySelectorAll('[data-step]')) s.hidden = s.dataset.step !== state.step;
   }
@@ -337,14 +351,17 @@ function start() {
     const p = state.profile;
     els.form.hidden = Boolean(p) && !state.editing;
     els.summary.hidden = !p || state.editing;
+    els.readyHeading.textContent = t(route ? 'ready.heading' : 'ready.headingNoRoute');
+    els.readyLead.textContent = t(route ? 'ready.lead' : 'ready.leadNoRoute');
+    els.readyLead.hidden = els.form.hidden;
+    els.readyNext.hidden = !route;
     if (p) {
       fill(els.tags, QUESTIONS.map(k => h('span', { class: 'tag' },
         t(k === 'experience' ? `fitness.expShort.${p[k]}` : `fitness.${k}.${p[k]}`))));
     }
 
     if (!p) setStatus('ready', null, t('status.answer'));
-    if (!route) return fill(els.verdict, notice(t(p ? 'ready.noRouteSuggest' : 'ready.noRoute')));
-    if (!rating) return fill(els.verdict, notice(t('plan.needProfile')));
+    if (!rating) return fill(els.verdict);
     setStatus('ready', VERDICT_LEVEL[rating.verdict], t(`status.${rating.verdict}`));
     fill(els.verdict, verdictCard(`v-${rating.verdict}`, MARK_ICON[rating.verdict], t(`verdict.${rating.verdict}`),
       h('ul', null, (rating.reasons.length ? rating.reasons.map(reasonText) : [t('reason.none')]).map(x => h('li', null, x))),
@@ -364,7 +381,11 @@ function start() {
       .filter(x => x.route.id !== route?.id).slice(0, 5);
     els.suggestHeading.textContent = t(route ? 'ready.alternatives' : 'plan.suggestHeading');
     fill(els.suggestList, list.map(({ route: r }) => h('li', null,
-      h('a', { href: `?route=${encodeURIComponent(r.id)}`, onclick: (e) => { e.preventDefault(); chooseRoute(r.id); } },
+      h('a', { href: `?route=${encodeURIComponent(r.id)}`, onclick: (e) => {
+        e.preventDefault();
+        chooseRoute(r.id);
+        els.routeCard.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      } },
         `${r.mountain} · ${r.name}`),
       ' ', h('span', { class: 'muted' }, `${L[`difficulty.${r.difficulty}`]} · ${r.gainM} m · ${duration(r.timeUpMin)}`))));
     if (!list.length) fill(els.suggestList, h('li', { class: 'muted' }, t('ready.noSuggestions')));
@@ -372,6 +393,11 @@ function start() {
 
   function renderTime(route, plan, past) {
     for (const b of els.reminders) b.disabled = past || plan.turnBy <= plan.start;
+    // The latest start belongs with the start field, and names the rule that sets it:
+    // the 14:00 storm rule, or daylight.
+    els.startHint.textContent = past || !plan.fitsInDay ? ''
+      : plan.stormRelevant && plan.stormStartBy <= plan.startBy ? t('time.stormRule', { time: clock(plan.stormStartBy) })
+      : t('time.startBy', { time: clock(plan.startBy) });
     if (past) return fill(out('time'), notice(t('plan.pastDate')));
 
     // The day as a timeline. The turn-round time is a limit, not an event, so it sits
@@ -389,18 +415,13 @@ function start() {
         t('time.outOfSeason', { season: route.season }), route.seasonNote ? ` ${route.seasonNote}` : ''),
       h('ol', { class: 'timeline' }, events.map(e => h('li', { class: e.cls },
         svg(e.icon), h('span', { class: 'tl-time' }, clock(e.min)), h('span', null, e.label)))),
-      marked(`t-${plan.verdict}`, MARK[plan.verdict], t(`time.verdict.${plan.verdict}`, { spare: duration(Math.max(0, plan.spareMin)) })),
+      // Spare time is said against sunset, the time people know, not against the margin.
+      marked(`t-${plan.verdict}`, MARK[plan.verdict], t(`time.verdict.${plan.verdict}`, { spare: duration(Math.max(0, plan.sunset - plan.returnAt)) })),
       h('p', null, h('strong', null, t('time.turnByLine', { time: clock(plan.turnBy) }))),
-      // Name the rule that sets the deadline: the 14:00 storm rule, or daylight.
-      plan.fitsInDay
-        ? h('p', null, plan.stormRelevant && plan.stormStartBy <= plan.startBy
-            ? t('time.stormRule', { time: clock(plan.stormStartBy) })
-            : t('time.startBy', { time: clock(plan.startBy) }))
-        : h('p', { class: 'warning-inline' }, t('time.notInDay')),
+      !plan.fitsInDay && h('p', { class: 'warning-inline' }, t('time.notInDay')),
       plan.beforeSunrise && h('p', null, t('time.headlamp')),
       plan.stormLate && h('p', { class: 'warning-inline' }, t('time.stormLate')),
-      h('p', { class: 'muted' }, t('time.breaks', { breaks: duration(plan.breaksUp + plan.breaksDown) }),
-        ' ', t('time.lapse', { delta: num(plan.deltaC) })));
+      h('p', { class: 'muted small' }, t('time.breaks', { breaks: duration(plan.breaksUp + plan.breaksDown) })));
   }
 
   function renderWeather(route, past, fc, weather) {
@@ -415,12 +436,12 @@ function start() {
       h('div', null,
         h('strong', null, `${label}: ${place} (${elev} m)`),
         t('weather.row', {
-          kind: t(`weather.kind.${d.kind}`), tmin: num(Math.round(d.tMin)), tmax: num(Math.round(d.tMax)),
+          kind: t(`weather.kind.${d.kind}`), tmin: degrees(d.tMin), tmax: degrees(d.tMax),
           mm: num(oneDecimal(d.precipMm ?? 0)), prob: d.precipProb ?? '–', gust: Math.round(d.gustKmh ?? 0)
         })));
     const warnText = (w) => {
       const key = w.level === 'bad' && (w.code === 'rain' || w.code === 'wind') ? `weather.w.${w.code}.bad` : `weather.w.${w.code}`;
-      return t(key, { from: w.from, mm: num(oneDecimal(w.mm ?? 0)), kmh: Math.round(w.kmh ?? 0), c: num(Math.round(w.c ?? 0)), m: w.m });
+      return t(key, { from: w.from, mm: num(oneDecimal(w.mm ?? 0)), kmh: Math.round(w.kmh ?? 0), c: degrees(w.c ?? 0), m: w.m });
     };
     fill(box,
       verdictCard(`w-${weather.level}`, MARK_ICON[weather.level], t(`weather.level.${weather.level}`)),
@@ -498,16 +519,15 @@ function start() {
     progress();
   }
 
-  function renderDone(route, plan, past) {
-    // No "have a good hike" for a plan that ends in the dark: say so, and where to fix it.
-    const unsafe = plan.verdict === 'late' || plan.verdict === 'dark';
+  function renderDone(route, plan, past, problems) {
+    // No "have a good hike" for a route too hard for you, a bad forecast or a return in
+    // the dark: say what is wrong and where to change it.
+    const unsafe = !past && problems.length > 0;
     els.doneCard.classList.toggle('done-warn', unsafe);
     els.doneHeading.textContent = t(unsafe ? 'done.headingWarn' : 'done.heading');
     els.reminderBox.hidden = unsafe || past;
     if (past) return fill(out('done'), h('p', null, t('plan.pastDate')));
-    if (unsafe) {
-      return fill(out('done'), h('p', null, t(`time.verdict.${plan.verdict}`)), h('p', null, t('done.fixIt')));
-    }
+    if (unsafe) return fill(out('done'), h('ul', null, problems.map(code => h('li', null, t(`done.why.${code}`)))));
     fill(out('done'),
       h('p', null, t('done.start', { time: clock(plan.start), place: route.trailhead.name })),
       h('p', null, t('done.turn', { time: clock(plan.turnBy) })),

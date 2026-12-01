@@ -138,6 +138,23 @@ export function dayPlan(route, { date, upMin = route.timeUpMin, downMin = route.
   };
 }
 
+/**
+ * What keeps a plan from working out, in step order: a route rated too hard for you,
+ * weather not fit for the hike, a return after the daylight margin. Empty when it holds.
+ * The planner's last card lists these instead of wishing a good hike. A challenge, a
+ * "careful" forecast or a tight day are warnings, not reasons to stay at home.
+ *
+ * @param {object} p  { rating: rateRoute() or null, weather: assess() or null, plan: dayPlan() }
+ * @returns {Array<'tooHard'|'weather'|'late'|'dark'>}
+ */
+export function planProblems({ rating = null, weather = null, plan }) {
+  const out = [];
+  if (rating?.verdict === 'prezahtevna') out.push('tooHard');
+  if (weather?.level === 'bad') out.push('weather');
+  if (plan.verdict === 'late' || plan.verdict === 'dark') out.push(plan.verdict);
+  return out;
+}
+
 // --- the reminder ----------------------------------------------------------------------
 // An iCalendar file with two alarms: one when it is time to turn round, one before the
 // planned return. Phones and calendar apps import it without an account or a server.

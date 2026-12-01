@@ -18,7 +18,7 @@ import { parseFitness, rateRoute, suggestRoutes, personalMinutes, FREQUENCIES, M
          MAX_HOURS_OPTIONS, EXPERIENCE } from './lib/fitness.js';
 import { easter, holidays, utcOffsetMin, isBridgeDay, isSchoolHoliday, tipIndex, weekday, addDays } from './lib/calendar.js';
 import { sunTimes } from './lib/sun.js';
-import { dayPlan, clock, parseClock, reminderIcs, breaksFor } from './lib/planner.js';
+import { dayPlan, planProblems, clock, parseClock, reminderIcs, breaksFor } from './lib/planner.js';
 import { provisions, foodExamples, parseWeight, typicalTemperature, FOODS } from './lib/nutrition.js';
 import { forecastUrl, forecastAvailable, weatherKind, assess, outlook, LIMITS } from './lib/weather.js';
 import { crowdLevel, quieterDays } from './lib/crowd.js';
@@ -538,6 +538,7 @@ for (const lang of ['sl', 'en']) {
     each('status.', ['primerna', 'izziv', 'prezahtevna', 'season']);
     each('status.time.', ['tight', 'late', 'dark']);
     each('status.weather.', ['caution', 'bad']);
+    each('done.why.', ['tooHard', 'weather', 'late', 'dark']);
     for (const k of keys) assert.ok(k in data.labels, `${lang}: plan.js needs "${k}"`);
     for (const k of keys) assert.ok(k in DICTS[lang], `${lang}: i18n/${lang}.json lacks "${k}"`);
   });
@@ -626,6 +627,48 @@ test('the planner is three steps, in the order the answers depend on each other'
   assert.match(html, /<section class="step" data-step="ready"[^>]*>/);
   assert.doesNotMatch(html.match(/<section class="step" data-step="ready"[^>]*>/)[0], /hidden/);
   assert.equal(urlPlan('triglav-cez-krmo', 'sl', 'pack'), '/sl/nacrtuj/?route=triglav-cez-krmo&step=pack');
+});
+
+test('step 1 reads top to bottom: the questions, then the answer, then the way on', () => {
+  const html = planPage({ i18n: i18nFor('sl'), site: SITE, dict: DICTS.sl });
+  const ready = html.slice(html.indexOf('<section class="step" data-step="ready"'), html.indexOf('<section class="step" data-step="day"'));
+  const at = (needle) => { const i = ready.indexOf(needle); assert.ok(i !== -1, needle); return i; };
+  // Before a route is chosen the questions stand alone and suggest routes, so the page
+  // opens on "Ne veš, kam?" rather than "Ali si pripravljen na to pot?" about no route.
+  assert.ok(ready.includes(`>${DICTS.sl['ready.headingNoRoute']}</h2>`));
+  assert.ok(at('data-fitness-form') < at('data-verdict'), 'the verdict comes after the questions');
+  assert.ok(at('data-verdict') < at('data-suggest') && at('data-suggest') < at('data-next="day"'));
+  assert.ok(!html.includes('data-need-route'), 'no step can be opened without a route, so no "choose a route" notices');
+});
+
+test('step 2: the latest start sits under the start field, and the route-free notices are gone', () => {
+  const html = planPage({ i18n: i18nFor('en'), site: SITE, dict: DICTS.en });
+  assert.match(html, /<input id="p-start" type="time" step="900" aria-describedby="p-start-hint">\s*<p class="muted small" id="p-start-hint" data-start-hint><\/p>/);
+  for (const gone of ['plan.fitnessLead', 'plan.needProfile', 'plan.needRoute', 'ready.noRoute', 'time.lapse', 'done.fixIt']) {
+    assert.ok(!(gone in DICTS.sl) && !(gone in DICTS.en), `${gone} is no longer shown anywhere`);
+  }
+});
+
+test('the last card lists every reason the plan does not work, and only real ones', () => {
+  const smarna = route('smarna-gora-iz-tacna');
+  const krma = route('triglav-cez-krmo');
+  const day = (r, start) => dayPlan(r, { date: '2026-07-18', startMin: start == null ? null : parseClock(start) });
+  const plan = day(smarna);
+  assert.equal(plan.verdict, 'ok');
+  assert.deepEqual(planProblems({ plan }), [], 'no profile and no forecast yet: nothing to object to');
+  assert.deepEqual(planProblems({ rating: rateRoute(smarna, BEGINNER), weather: { level: 'caution' }, plan }), [],
+    'a careful forecast is a warning, not a reason to stay at home');
+  assert.deepEqual(planProblems({ rating: rateRoute(krma, { ...STRONG, experience: 'zahtevna', frequency: 'mesecno' }), plan: day(krma) }), [],
+    'a challenge is not a problem either');
+
+  const tight = day(smarna, clock(plan.backBy - plan.roundTripMin - 30));
+  assert.equal(tight.verdict, 'tight');
+  assert.deepEqual(planProblems({ plan: tight }), []);
+  assert.deepEqual(planProblems({ plan: day(smarna, clock(plan.backBy - plan.roundTripMin + 15)) }), ['late']);
+
+  // Too hard, bad weather and back in the dark, in step order.
+  assert.deepEqual(planProblems({ rating: rateRoute(krma, BEGINNER), weather: { level: 'bad' }, plan: day(krma, '15:00') }),
+    ['tooHard', 'weather', 'dark']);
 });
 
 const packKeys = (list) => list.map(x => x.key);

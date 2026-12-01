@@ -113,8 +113,6 @@ export function planPage({ i18n, site, dict }) {
     labels: planLabels(i18n, dict)
   };
 
-  const needRoute = `<p class="notice" data-need-route hidden>${t('plan.needRoute')}</p>`;
-
   return `<h1>${t('plan.heading')}</h1>
 <noscript><p class="notice">${t('plan.needsJs')}</p></noscript>
 
@@ -138,6 +136,8 @@ export function planPage({ i18n, site, dict }) {
   </div>
 </div>
 
+<!-- The steps are about one route, so they show once a route is chosen. Until then the
+     first step's questions stand alone, as "Ne veš, kam?", and suggest routes. -->
 <nav class="steps" aria-label="${t('plan.stepsLabel')}">
   <ol>
     ${join(STEPS.map(s => `<li><button type="button" data-goto="${s}"><span>${t(`step.${s}`)}</span><small class="step-status" data-step-status></small></button></li>`))}
@@ -145,20 +145,21 @@ export function planPage({ i18n, site, dict }) {
 </nav>
 
 <section class="step" data-step="ready" aria-labelledby="h-ready">
-  <h2 id="h-ready">${t('ready.heading')}</h2>
-  <div data-verdict></div>
+  <h2 id="h-ready" data-ready-heading>${t('ready.headingNoRoute')}</h2>
+  <p class="muted" data-ready-lead>${t('ready.leadNoRoute')}</p>
   <div data-profile-summary hidden>
     <p class="profile-summary"><span class="muted">${t('fitness.yours')}</span> <span data-profile-tags></span></p>
     <button type="button" class="link-button" data-edit-fitness>${t('fitness.edit')}</button>
   </div>
   <form class="fitness-form" data-fitness-form novalidate>
-    <p class="muted">${t('plan.fitnessLead')}</p>
     ${choice(i18n, 'frequency', FREQUENCIES, v => i18n.t(`fitness.frequency.${v}`))}
     ${choice(i18n, 'maxGainM', MAX_GAIN_OPTIONS, v => i18n.t(`fitness.maxGainM.${v}`))}
     ${choice(i18n, 'maxHours', MAX_HOURS_OPTIONS, v => i18n.t(`fitness.maxHours.${v}`))}
     ${choice(i18n, 'experience', EXPERIENCE, v => i18n.t(`fitness.experience.${v}`))}
   </form>
   <p class="form-ok" role="status" data-fitness-status hidden></p>
+  <!-- The answer comes after the questions, where the last one was answered. -->
+  <div data-verdict></div>
   <div class="panel" data-suggest hidden>
     <h3 class="panel-title" data-suggest-heading></h3>
     <ul class="plain-list" data-suggest-list></ul>
@@ -168,71 +169,66 @@ export function planPage({ i18n, site, dict }) {
 
 <section class="step" data-step="day" aria-labelledby="h-day" hidden>
   <h2 id="h-day">${t('step.day.heading')}</h2>
-  ${needRoute}
-  <div data-needs-route>
-    <section class="panel" data-box="weather">
-      <h3 class="panel-title">${icon('weather')}${t('plan.weather')}</h3>
-      <div data-out></div>
-      <p class="muted small">${t('weather.source')}</p>
-    </section>
+  <section class="panel" data-box="weather">
+    <h3 class="panel-title">${icon('weather')}${t('plan.weather')}</h3>
+    <div data-out></div>
+    <p class="muted small">${t('weather.source')}</p>
+  </section>
 
-    <section class="panel" data-box="time">
-      <h3 class="panel-title">${icon('clock')}${t('plan.time')}</h3>
-      <div class="field">
-        <label for="p-start">${t('time.startInput')}</label>
-        <input id="p-start" type="time" step="900">
-      </div>
-      <div data-out></div>
-    </section>
+  <section class="panel" data-box="time">
+    <h3 class="panel-title">${icon('clock')}${t('plan.time')}</h3>
+    <div class="field">
+      <label for="p-start">${t('time.startInput')}</label>
+      <input id="p-start" type="time" step="900" aria-describedby="p-start-hint">
+      <p class="muted small" id="p-start-hint" data-start-hint></p>
+    </div>
+    <div data-out></div>
+  </section>
 
-    <section class="panel" data-box="crowd">
-      <h3 class="panel-title">${icon('users')}${t('plan.crowd')}</h3>
-      <div data-out></div>
-      <p class="muted small">${t('crowd.basis')}</p>
-    </section>
-    ${nextButton(i18n, 'pack')}
-  </div>
+  <section class="panel" data-box="crowd">
+    <h3 class="panel-title">${icon('users')}${t('plan.crowd')}</h3>
+    <div data-out></div>
+    <p class="muted small">${t('crowd.basis')}</p>
+  </section>
+  ${nextButton(i18n, 'pack')}
 </section>
 
 <section class="step" data-step="pack" aria-labelledby="h-pack" hidden>
   <h2 id="h-pack">${t('pack.heading')}</h2>
-  ${needRoute}
-  <div data-needs-route>
-    <section class="panel" data-box="pack">
-      <div class="pack-progress" aria-hidden="true"><span data-pack-bar></span></div>
-      <p class="muted small" role="status" data-pack-count></p>
-      <div data-out></div>
+  <section class="panel" data-box="pack">
+    <div class="pack-progress" aria-hidden="true"><span data-pack-bar></span></div>
+    <p class="muted small" role="status" data-pack-count></p>
+    <div data-out></div>
 
-      <!-- The water and food are items on the list above; this only explains and
-           adjusts how much. -->
-      <details class="adjust" data-box="food">
-        <summary>${t('food.adjust')}</summary>
-        <div data-out></div>
-        <div class="field-row">
-          <div class="field">
-            <label for="p-weight">${t('food.weight')}</label>
-            <input id="p-weight" type="number" inputmode="numeric" min="30" max="200" step="1" aria-describedby="p-weight-hint">
-            <p class="muted" id="p-weight-hint">${t('food.weightHint')}</p>
-          </div>
-          <div class="field">
-            <label for="p-temp">${t('food.temp')}</label>
-            <input id="p-temp" type="number" inputmode="numeric" min="-30" max="45" step="1" aria-describedby="p-temp-hint">
-            <p class="muted" id="p-temp-hint" data-temp-source></p>
-          </div>
+    <!-- The water and food are items on the list above; this only explains and
+         adjusts how much. -->
+    <details class="adjust" data-box="food">
+      <summary>${t('food.adjust')}</summary>
+      <div data-out></div>
+      <div class="field-row">
+        <div class="field">
+          <label for="p-weight">${t('food.weight')}</label>
+          <input id="p-weight" type="number" inputmode="numeric" min="30" max="200" step="1" aria-describedby="p-weight-hint">
+          <p class="muted" id="p-weight-hint">${t('food.weightHint')}</p>
         </div>
-        <p class="muted small">${t('food.basis')}</p>
-      </details>
-    </section>
-
-    <section class="panel done-card" data-box="done">
-      <h3>${t('done.heading')}</h3>
-      <div data-out></div>
-      <div data-reminder-box>
-        <p><button type="button" class="button" data-reminder>${icon('bell')}${t('time.reminder')}</button></p>
-        <p class="small">${t('time.reminderHint')}</p>
+        <div class="field">
+          <label for="p-temp">${t('food.temp')}</label>
+          <input id="p-temp" type="number" inputmode="numeric" min="-30" max="45" step="1" aria-describedby="p-temp-hint">
+          <p class="muted" id="p-temp-hint" data-temp-source></p>
+        </div>
       </div>
-    </section>
-  </div>
+      <p class="muted small">${t('food.basis')}</p>
+    </details>
+  </section>
+
+  <section class="panel done-card" data-box="done">
+    <h3>${t('done.heading')}</h3>
+    <div data-out></div>
+    <div data-reminder-box>
+      <p><button type="button" class="button" data-reminder>${icon('bell')}${t('time.reminder')}</button></p>
+      <p class="small">${t('time.reminderHint')}</p>
+    </div>
+  </section>
 </section>
 </div>
 

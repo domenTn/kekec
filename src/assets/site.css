@@ -34,6 +34,8 @@
 }
 
 * { box-sizing: border-box; }
+/* The hidden attribute always wins, also over a class that sets display (.button, .resume). */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -202,7 +204,6 @@ button.button:disabled { opacity: .55; cursor: not-allowed; }
   background: var(--card); border: 2px solid var(--green-light); border-radius: var(--radius);
   box-shadow: var(--shadow); text-decoration: none; color: var(--ink);
 }
-.resume[hidden] { display: none; }
 .resume > .icon { width: 2.4rem; height: 2.4rem; padding: .45rem; border-radius: 50%; background: var(--green-soft); color: var(--green); }
 .resume > .icon:last-child { width: 1.3rem; height: 1.3rem; padding: 0; background: none; margin-left: auto; }
 .resume small { display: block; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -413,7 +414,7 @@ table.hikes td:nth-child(5) { white-space: nowrap; }
 table.hikes td:nth-child(5) .link-button + .link-button { margin-left: .75rem; }
 
 /* --- planner ------------------------------------------------------------------------- */
-.plan-route { display: flex; flex-direction: column; gap: .5rem; }
+.plan-route { display: flex; flex-direction: column; gap: .5rem; scroll-margin-top: 4.5rem; }
 .plan-route .field { margin: 0; }
 .plan-route a { font-weight: 600; font-size: .92rem; }
 
@@ -506,6 +507,8 @@ table.hikes td:nth-child(5) .link-button + .link-button { margin-left: .75rem; }
 .done-card .button { background: #fff; color: var(--green); }
 .done-card .small { opacity: .85; margin-top: 0; }
 .done-card.done-warn { background: var(--red-dark); }
+.done-card ul { margin: .25rem 0 .5rem; padding-left: 1.1rem; }
+.done-card li + li { margin-top: .4rem; }
 .done-card.done-warn .button { color: var(--red-dark); }
 
 /* --- tip of the day and SOS ------------------------------------------------------------ */
