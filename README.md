@@ -1,8 +1,14 @@
+to je skupinsi projekt predmeta RPS-P 4.letnik.
+člani skupine: 
+Domen Trdin (jaz) - programer
+U. Robar - Vodja
+J. Guček - UX design
+
 # Kekec
 
 Planinski vodnik po slovenskih gorah, slovensko in angleško. Poti z oceno zahtevnosti, načrtovalnik ture (pripravljenost, vreme in odhod, oprema) in uporabniški računi.
 
-**Demo:** https://supsupea4t43.github.io/kekec/
+**Demo:** https://domentn.github.io/kekec/sl/
 
 ## Demo na GitHub Pages
 
