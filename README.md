@@ -1,6 +1,5 @@
 to je skupinsi projekt predmeta RPS-P 4.letnik.
 člani skupine:
-
 Domen Trdin (jaz) - programer
 U. Robar - Vodja
 J. Guček - UX design
